@@ -77,7 +77,7 @@ try {
             'lat' => $latitude,
             'lng' => $longitude,
             'rad' => $radius,
-            'sort' => 'price',
+            'sort' => 'dist',
             'type' => 'all',
             'apikey' => $config['tankerkonig_api_key'],
         ]);

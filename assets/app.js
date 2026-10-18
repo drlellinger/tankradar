@@ -62,9 +62,10 @@ async function search() {
             throw new Error(`Server liefert keine gültige JSON-Antwort (HTTP ${response.status}).`);
         }
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || `Serverfehler (HTTP ${response.status}).`);
-        renderStations(result.stations || []);
+        const stations = (result.stations || []).sort((first, second) => (Number(first.price) || Number.POSITIVE_INFINITY) - (Number(second.price) || Number.POSITIVE_INFINITY));
+        renderStations(stations);
         map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
-        setStatus(`${(result.stations || []).length} Tankstellen im Umkreis von ${radius} km`);
+        setStatus(`${stations.length} Tankstellen im Umkreis von ${radius} km`);
     } catch (error) {
         setStatus(error.name === 'AbortError' ? 'Die Tankstellensuche hat zu lange gedauert.' : error.message, true);
     } finally {
