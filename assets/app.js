@@ -93,7 +93,7 @@ async function enrichWithOsm(stations, latitude, longitude, radius) {
 }
 
 function openingText(value) {
-    if (typeof value === 'string') return value;
+    if (typeof value === 'string') return value.replace(/\bausser\b/gi, 'außer');
     if (Array.isArray(value)) return value.map(openingText).join(' · ');
     if (value && typeof value === 'object') {
         const start = value.start || value.from || value.open;
@@ -112,34 +112,10 @@ function openingEntries(openingTimes) {
 }
 
 function openingRows(openingTimes) {
-    if (typeof openingTimes === 'string') return `<div class="opening-row"><span>OSM</span><strong>${openingTimes}</strong></div>`;
+    if (typeof openingTimes === 'string') return `<div class="opening-row"><span>Öffnungszeiten</span><strong>${openingText(openingTimes)}</strong></div>`;
     const entries = openingEntries(openingTimes);
     if (!entries.length) return '<p class="muted">Keine Öffnungszeiten verfügbar.</p>';
     return entries.map(([day, value]) => `<div class="opening-row"><span>${weekdayLabels[String(day).toLowerCase()] || day}</span><strong>${openingText(value)}</strong></div>`).join('');
-}
-
-function todayOpening(openingTimes) {
-    if (typeof openingTimes === 'string') {
-        if (openingTimes === '24/7') return '24 Stunden';
-        const abbreviations = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-        const today = abbreviations[new Date().getDay()];
-        const todayEntry = openingTimes.split(';').map((entry) => entry.trim()).find((entry) => entry.startsWith(today) || entry.startsWith('Mo-Fr') && ['Mo', 'Di', 'Mi', 'Do', 'Fr'].includes(today));
-        return todayEntry ? todayEntry.replace(/^[^ ]+\s*/, '') : 'Keine Angabe';
-    }
-    if (!openingTimes || typeof openingTimes !== 'object') return 'Keine Angabe';
-    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-    const today = dayNames[new Date().getDay()];
-    const aliases = {
-        sunday: ['sunday', 'so', 'sonntag'], monday: ['monday', 'mo', 'montag'],
-        tuesday: ['tuesday', 'di', 'dienstag'], wednesday: ['wednesday', 'mi', 'mittwoch'],
-        thursday: ['thursday', 'do', 'donnerstag'], friday: ['friday', 'fr', 'freitag'],
-        saturday: ['saturday', 'sa', 'samstag'],
-    };
-    const entries = openingEntries(openingTimes);
-    const todayValue = entries.find(([day]) => aliases[today].includes(String(day).toLowerCase()))?.[1]
-        || openingTimes[today]
-        || openingTimes[today.slice(0, 2)];
-    return todayValue === undefined ? 'Keine Angabe' : openingText(todayValue);
 }
 
 async function showStationDetails(station) {
@@ -151,7 +127,7 @@ async function showStationDetails(station) {
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || 'Details konnten nicht geladen werden.');
         const details = { ...station, ...(result.station || result) };
         const openingTimes = details.openingTimes || details.openingHours || details.opening_hours || result.openingTimes || result.openingHours || result.opening_hours;
-        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><p class="today-opening"><strong>Heute:</strong> ${todayOpening(openingTimes)}</p><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
+        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
     } catch (error) {
         stationDetails.innerHTML = `<p class="error">${error.message}</p>`;
     }

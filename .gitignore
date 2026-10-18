@@ -1,4 +1,5 @@
 /config.php
-/data/*.json
+/data/stations-cache.json
+/data/users.json
 /data/cache/
 !/data/.gitkeep

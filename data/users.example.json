@@ -1,0 +1,9 @@
+[
+    {
+        "id": "user-1",
+        "username": "name",
+        "password_hash": "HIER_PASSWORT_HASH_EINTRAGEN",
+        "favorites": [],
+        "home": null
+    }
+]
