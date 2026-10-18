@@ -19,26 +19,31 @@ function priceLabel(price) {
 }
 
 const fuelTypes = [
-    ['e5', 'E5', 'fuel-e5'],
-    ['e10', 'E10', 'fuel-e10'],
-    ['diesel', 'Diesel', 'fuel-diesel'],
-    ['lpg', 'LPG', 'fuel-other'],
-    ['cng', 'CNG', 'fuel-other'],
-    ['lng', 'LNG', 'fuel-other'],
-    ['hydrogen', 'Wasserstoff', 'fuel-other'],
+    { keys: ['e5'], label: 'E5', className: 'fuel-e5', divisor: 1 },
+    { keys: ['e10'], label: 'E10', className: 'fuel-e10', divisor: 1 },
+    { keys: ['diesel'], label: 'Diesel', className: 'fuel-diesel', divisor: 1 },
+    { keys: ['lpg', 'lpg_price'], label: 'LPG', className: 'fuel-other', divisor: 10 },
+    { keys: ['cng', 'cng_kg', 'cng_price'], label: 'CNG', className: 'fuel-other', divisor: 10 },
+    { keys: ['lng', 'lng_kg', 'lng_price'], label: 'LNG', className: 'fuel-other', divisor: 10 },
+    { keys: ['hydrogen', 'hydrogen_price'], label: 'Wasserstoff', className: 'fuel-other', divisor: 1 },
 ];
+
+function fuelPrice(station, fuel) {
+    const key = fuel.keys.find((candidate) => station[candidate] !== null && station[candidate] !== undefined && station[candidate] !== false);
+    return key === undefined ? null : Number(station[key]) / fuel.divisor;
+}
 
 function fuelBubbles(station) {
     return fuelTypes
-        .filter(([key]) => station[key] !== null && station[key] !== undefined && station[key] !== false)
-        .map(([key, label, className]) => `<span class="fuel-bubble ${className}">${label} <strong>${priceLabel(station[key])}</strong></span>`)
+        .filter((fuel) => fuelPrice(station, fuel) !== null)
+        .map((fuel) => `<span class="fuel-bubble ${fuel.className}">${fuel.label} <strong>${priceLabel(fuelPrice(station, fuel))}</strong></span>`)
         .join('');
 }
 
 function fuelPopup(station) {
     return fuelTypes
-        .filter(([key]) => station[key] !== null && station[key] !== undefined && station[key] !== false)
-        .map(([key, label]) => `${label}: ${priceLabel(station[key])}`)
+        .filter((fuel) => fuelPrice(station, fuel) !== null)
+        .map((fuel) => `${fuel.label}: ${priceLabel(fuelPrice(station, fuel))}`)
         .join(' · ');
 }
 
