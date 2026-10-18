@@ -23,3 +23,7 @@ Privates, selbst hostbares Tankstellen-Preisportal für PHP 8.5 ohne Datenbank.
 ## Karten
 
 Tankradar nutzt Leaflet und OpenStreetMap-Kacheln. Die Kachel-URL steht in `config.php` und kann später gegen einen Anbieter wie MapTiler oder Stadia Maps ausgetauscht werden. Die OpenStreetMap-Attribution muss erhalten bleiben.
+
+## Webserver
+
+Beispielkonfigurationen für Apache und nginx liegen in `docs/`. Dort müssen mindestens Domain, Webroot und der PHP-FPM-Socket an den Server angepasst werden. Tankradar sollte ausschließlich über HTTPS erreichbar sein.
