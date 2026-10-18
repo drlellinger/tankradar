@@ -28,6 +28,7 @@ $user = current_user();
         </section>
         <section class="controls" aria-label="Sucheinstellungen">
             <label>Umkreis<select id="radius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></label>
+            <label>Sortierung<select id="sort-order"><option value="distance">Entfernung</option><option value="price">E5-Preis</option></select></label>
             <button id="home-button" class="secondary-button" type="button">Wohnort laden</button>
             <button id="save-home-button" class="secondary-button" type="button" disabled>Aktuellen Standort speichern</button>
         </section>
