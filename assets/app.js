@@ -8,6 +8,14 @@ let activeMarkers = [];
 const statusElement = document.querySelector('#status');
 const listElement = document.querySelector('#station-list');
 const saveHomeButton = document.querySelector('#save-home-button');
+const stationDialog = document.querySelector('#station-dialog');
+const stationDetails = document.querySelector('#station-details');
+
+const weekdayLabels = {
+    monday: 'Montag', tuesday: 'Dienstag', wednesday: 'Mittwoch', thursday: 'Donnerstag',
+    friday: 'Freitag', saturday: 'Samstag', sunday: 'Sonntag',
+    mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag',
+};
 
 function setStatus(message, error = false) {
     statusElement.textContent = message;
@@ -47,6 +55,45 @@ function fuelPopup(station) {
         .join(' · ');
 }
 
+function openingText(value) {
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value)) return value.map(openingText).join(' · ');
+    if (value && typeof value === 'object') {
+        const start = value.start || value.from || value.open;
+        const end = value.end || value.to || value.close;
+        if (start && end) return `${start}–${end}`;
+        return Object.values(value).map(openingText).join(' · ');
+    }
+    return 'Geschlossen';
+}
+
+function openingRows(openingTimes) {
+    if (!openingTimes || typeof openingTimes !== 'object') return '<p class="muted">Keine Öffnungszeiten verfügbar.</p>';
+    return Object.entries(openingTimes).map(([day, value]) => `<div class="opening-row"><span>${weekdayLabels[day.toLowerCase()] || day}</span><strong>${openingText(value)}</strong></div>`).join('');
+}
+
+function todayOpening(openingTimes) {
+    if (!openingTimes || typeof openingTimes !== 'object') return 'Keine Angabe';
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const today = dayNames[new Date().getDay()];
+    const todayValue = openingTimes[today] || openingTimes[today.slice(0, 2)] || openingTimes[weekdayLabels[today]];
+    return todayValue === undefined ? 'Keine Angabe' : openingText(todayValue);
+}
+
+async function showStationDetails(station) {
+    stationDetails.innerHTML = '<p class="muted">Details werden geladen …</p>';
+    stationDialog.showModal();
+    try {
+        const response = await fetch(`api.php?action=details&id=${encodeURIComponent(station.id)}`);
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.error || result.message || 'Details konnten nicht geladen werden.');
+        const details = result.station || result;
+        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><p class="today-opening"><strong>Heute:</strong> ${todayOpening(details.openingTimes)}</p><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(details.openingTimes)}</div>`;
+    } catch (error) {
+        stationDetails.innerHTML = `<p class="error">${error.message}</p>`;
+    }
+}
+
 function sortStations(stations) {
     const sortOrder = document.querySelector('#sort-order').value;
     return stations.sort((first, second) => {
@@ -69,6 +116,7 @@ function renderStations(stations) {
         const marker = L.marker([station.lat, station.lng]).addTo(map);
         const openLabel = station.isOpen === false ? 'Geschlossen' : 'Geöffnet';
         marker.bindPopup(`<strong>${station.name}</strong><br>${openLabel}<br>${fuelPopup(station)}`);
+        marker.on('click', () => showStationDetails(station));
         activeMarkers.push(marker);
 
         const item = document.createElement('article');
@@ -84,7 +132,7 @@ function renderStations(stations) {
                 renderStations(sortStations(stations));
             }
         });
-        item.addEventListener('click', (event) => { if (!event.target.closest('button')) marker.openPopup(); });
+        item.addEventListener('click', (event) => { if (!event.target.closest('button')) showStationDetails(station); });
         listElement.append(item);
     });
 }
@@ -125,4 +173,5 @@ document.querySelector('#sort-order').addEventListener('change', search);
 document.querySelector('#home-button').addEventListener('click', () => { activeLocation = config.home; search(); });
 document.querySelector('#locate-button').addEventListener('click', () => navigator.geolocation.getCurrentPosition((position) => { activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude }; saveHomeButton.disabled = false; search(); }, () => setStatus('Der Standort konnte nicht ermittelt werden.', true)));
 saveHomeButton.addEventListener('click', async () => { const body = new URLSearchParams(activeLocation); const response = await fetch('api.php?action=profile', { method: 'POST', body }); if ((await response.json()).ok) { config.home = activeLocation; saveHomeButton.disabled = true; setStatus('Wohnort gespeichert.'); } });
+document.querySelector('#close-dialog').addEventListener('click', () => stationDialog.close());
 if (activeLocation) search();

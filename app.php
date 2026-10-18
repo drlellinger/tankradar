@@ -38,6 +38,10 @@ $user = current_user();
             <div id="station-list" class="station-list" aria-live="polite"></div>
         </section>
     </main>
+    <dialog id="station-dialog" class="station-dialog">
+        <button id="close-dialog" class="dialog-close" type="button" aria-label="Details schließen">×</button>
+        <div id="station-details" aria-live="polite"></div>
+    </dialog>
     <script>window.TANKRADAR_CONFIG = <?= json_encode(['tileUrl' => $config['tile_url'], 'tileAttribution' => $config['tile_attribution'], 'favorites' => $user['favorites'] ?? [], 'home' => $user['home'] ?? null], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="assets/app.js"></script>

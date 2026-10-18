@@ -58,6 +58,36 @@ try {
         exit;
     }
 
+    if ($action === 'details') {
+        $stationId = trim((string) ($_GET['id'] ?? ''));
+        if (!preg_match('/^[A-Za-z0-9_-]+$/', $stationId)) {
+            throw new InvalidArgumentException('Ungültige Tankstellen-ID.');
+        }
+
+        $cachePath = data_path('cache/detail-' . $stationId . '.json');
+        if (is_file($cachePath) && filemtime($cachePath) + 900 > time()) {
+            echo file_get_contents($cachePath);
+            exit;
+        }
+
+        $url = 'https://creativecommons.tankerkoenig.de/json/detail.php?' . http_build_query([
+            'id' => $stationId,
+            'apikey' => $config['tankerkonig_api_key'],
+        ]);
+        $context = stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true]]);
+        $response = file_get_contents($url, false, $context);
+        if ($response === false) {
+            throw new RuntimeException('Tankstellen-Details sind momentan nicht erreichbar.');
+        }
+        $decodedResponse = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
+        if (($decodedResponse['ok'] ?? false) !== true) {
+            throw new RuntimeException((string) ($decodedResponse['message'] ?? 'Tankerkönig hat die Detailanfrage abgelehnt.'));
+        }
+        json_file_write($cachePath, $decodedResponse);
+        echo $response;
+        exit;
+    }
+
     if ($action === 'stations') {
         $latitude = filter_input(INPUT_GET, 'latitude', FILTER_VALIDATE_FLOAT);
         $longitude = filter_input(INPUT_GET, 'longitude', FILTER_VALIDATE_FLOAT);
