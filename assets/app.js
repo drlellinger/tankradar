@@ -14,6 +14,10 @@ function setStatus(message, error = false) {
     statusElement.classList.toggle('is-error', error);
 }
 
+function priceLabel(price) {
+    return price === null || price === undefined || price === false ? '–' : `${Number(price).toFixed(2)} € / l`;
+}
+
 function renderStations(stations) {
     activeMarkers.forEach((marker) => marker.remove());
     activeMarkers = [];
@@ -21,13 +25,14 @@ function renderStations(stations) {
 
     stations.forEach((station) => {
         const marker = L.marker([station.lat, station.lng]).addTo(map);
-        marker.bindPopup(`<strong>${station.name}</strong><br>${station.price ? `${Number(station.price).toFixed(2)} € / l` : 'Preis nicht verfügbar'}`);
+        const openLabel = station.isOpen === false ? 'Geschlossen' : 'Geöffnet';
+        marker.bindPopup(`<strong>${station.name}</strong><br>${openLabel}<br>E5: ${priceLabel(station.e5)} · E10: ${priceLabel(station.e10)} · Diesel: ${priceLabel(station.diesel)}`);
         activeMarkers.push(marker);
 
         const item = document.createElement('article');
         item.className = 'station-item';
         const favorite = config.favorites.includes(station.id);
-        item.innerHTML = `<div><h2>${station.name}</h2><p>${station.street} ${station.houseNumber}, ${station.postCode} ${station.place}</p><strong class="price">${station.price ? `${Number(station.price).toFixed(2)} € / l` : 'geschlossen'}</strong></div><button class="favorite-button${favorite ? ' is-favorite' : ''}" aria-label="Favorit umschalten" title="Favorit umschalten">${favorite ? '★' : '☆'}</button>`;
+        item.innerHTML = `<div><h2>${station.name}</h2><p>${station.street} ${station.houseNumber}, ${station.postCode} ${station.place}</p><strong class="price">E5 ${priceLabel(station.e5)}</strong><p class="fuel-prices">E10 ${priceLabel(station.e10)} · Diesel ${priceLabel(station.diesel)} · ${openLabel}</p></div><button class="favorite-button${favorite ? ' is-favorite' : ''}" aria-label="Favorit umschalten" title="Favorit umschalten">${favorite ? '★' : '☆'}</button>`;
         item.querySelector('.favorite-button').addEventListener('click', async () => {
             const body = new URLSearchParams({ station_id: station.id });
             const response = await fetch('api.php?action=favorites', { method: 'POST', body });
@@ -62,7 +67,7 @@ async function search() {
             throw new Error(`Server liefert keine gültige JSON-Antwort (HTTP ${response.status}).`);
         }
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || `Serverfehler (HTTP ${response.status}).`);
-        const stations = (result.stations || []).sort((first, second) => (Number(first.price) || Number.POSITIVE_INFINITY) - (Number(second.price) || Number.POSITIVE_INFINITY));
+        const stations = (result.stations || []).sort((first, second) => (Number(first.e5) || Number.POSITIVE_INFINITY) - (Number(second.e5) || Number.POSITIVE_INFINITY));
         renderStations(stations);
         map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
         setStatus(`${stations.length} Tankstellen im Umkreis von ${radius} km`);
