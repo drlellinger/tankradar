@@ -2,7 +2,15 @@
 
 declare(strict_types=1);
 
-$config = require dirname(__DIR__) . '/config.php';
+$configPath = dirname(__DIR__) . '/config.php';
+if (!is_file($configPath)) {
+    throw new RuntimeException('Tankradar ist nicht konfiguriert: config.php fehlt. Bitte config.example.php nach config.php kopieren und den Tankerkönig-API-Key eintragen.');
+}
+
+$config = require $configPath;
+if (!is_array($config) || empty($config['session_name'])) {
+    throw new RuntimeException('Tankradar-Konfiguration ist ungültig: config.php muss ein gültiges Konfigurationsarray mit session_name zurückgeben.');
+}
 
 session_name($config['session_name']);
 session_set_cookie_params([

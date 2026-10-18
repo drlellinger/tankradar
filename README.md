@@ -5,6 +5,7 @@ Privates, selbst hostbares Tankstellen-Preisportal für PHP 8.5 ohne Datenbank.
 ## Einrichtung
 
 1. `config.example.php` nach `config.php` kopieren und den Tankerkönig-API-Key eintragen.
+   Diese Datei wird absichtlich nicht von Git erfasst und muss bei jedem neuen Deployment separat auf den Server übertragen werden.
 2. Einen Passwort-Hash erzeugen:
 
    ```sh
