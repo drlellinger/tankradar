@@ -23,7 +23,7 @@ Privates, selbst hostbares Tankstellen-Preisportal für PHP 8.5 ohne Datenbank.
 
 ## Karten
 
-Tankradar nutzt Leaflet und OpenStreetMap-Kacheln. Die Kachel-URL steht in `config.php` und kann später gegen einen Anbieter wie MapTiler oder Stadia Maps ausgetauscht werden. Die OpenStreetMap-Attribution muss erhalten bleiben.
+Tankradar nutzt Leaflet und OpenStreetMap-Kacheln. Für Adressen, Namen, Öffnungszeiten und alternative Kraftstoffe wird OpenStreetMap über einen konfigurierbaren Overpass-Endpunkt ergänzt. Die Kachel-URL und der Overpass-Endpunkt stehen in `config.php`. Die OpenStreetMap-Attribution muss erhalten bleiben.
 
 ## Webserver
 

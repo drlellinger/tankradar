@@ -23,6 +23,7 @@ function setStatus(message, error = false) {
 }
 
 function priceLabel(price) {
+    if (price === true) return 'verfügbar';
     return price === null || price === undefined || price === false ? '–' : `${Number(price).toFixed(2)} € / l`;
 }
 
@@ -30,15 +31,15 @@ const fuelTypes = [
     { keys: ['e5'], label: 'E5', className: 'fuel-e5', divisor: 1 },
     { keys: ['e10'], label: 'E10', className: 'fuel-e10', divisor: 1 },
     { keys: ['diesel'], label: 'Diesel', className: 'fuel-diesel', divisor: 1 },
-    { keys: ['lpg', 'lpg_price'], label: 'LPG', className: 'fuel-other', divisor: 10 },
-    { keys: ['cng', 'cng_kg', 'cng_price'], label: 'CNG', className: 'fuel-other', divisor: 10 },
-    { keys: ['lng', 'lng_kg', 'lng_price'], label: 'LNG', className: 'fuel-other', divisor: 10 },
+    { keys: ['lpg', 'lpg_price', 'lpgAvailable'], label: 'LPG', className: 'fuel-other', divisor: 10 },
+    { keys: ['cng', 'cng_kg', 'cng_price', 'cngAvailable'], label: 'CNG', className: 'fuel-other', divisor: 10 },
+    { keys: ['lng', 'lng_kg', 'lng_price', 'lngAvailable'], label: 'LNG', className: 'fuel-other', divisor: 10 },
     { keys: ['hydrogen', 'hydrogen_price'], label: 'Wasserstoff', className: 'fuel-other', divisor: 1 },
 ];
 
 function fuelPrice(station, fuel) {
     const key = fuel.keys.find((candidate) => station[candidate] !== null && station[candidate] !== undefined && station[candidate] !== false);
-    return key === undefined ? null : Number(station[key]) / fuel.divisor;
+    return key === undefined ? null : key.endsWith('Available') ? true : Number(station[key]) / fuel.divisor;
 }
 
 function fuelBubbles(station) {
@@ -53,6 +54,42 @@ function fuelPopup(station) {
         .filter((fuel) => fuelPrice(station, fuel) !== null)
         .map((fuel) => `${fuel.label}: ${priceLabel(fuelPrice(station, fuel))}`)
         .join(' · ');
+}
+
+function distanceKm(first, second) {
+    const latitudeDistance = (first.latitude - second.lat) * 111;
+    const longitudeDistance = (first.longitude - second.lng) * 111 * Math.cos(first.latitude * Math.PI / 180);
+    return Math.sqrt(latitudeDistance ** 2 + longitudeDistance ** 2);
+}
+
+async function enrichWithOsm(stations, latitude, longitude, radius) {
+    try {
+        const params = new URLSearchParams({ action: 'osm', latitude, longitude, radius: Math.min(Number(radius), 25) });
+        const response = await fetch(`api.php?${params}`);
+        const result = await response.json();
+        if (!response.ok || !result.ok) return stations;
+        return stations.map((station) => {
+            const osmStation = (result.stations || [])
+                .filter((candidate) => candidate.latitude !== null && candidate.longitude !== null)
+                .map((candidate) => ({ candidate, distance: distanceKm(candidate, station) }))
+                .sort((first, second) => first.distance - second.distance)[0];
+            if (!osmStation || osmStation.distance > .4) return station;
+            return {
+                ...station,
+                name: osmStation.candidate.name || station.name,
+                street: osmStation.candidate.street || station.street,
+                houseNumber: osmStation.candidate.houseNumber || station.houseNumber,
+                postCode: osmStation.candidate.postCode || station.postCode,
+                place: osmStation.candidate.place || station.place,
+                openingHours: osmStation.candidate.openingHours || station.openingHours,
+                cngAvailable: osmStation.candidate.cngAvailable || station.cngAvailable,
+                lngAvailable: osmStation.candidate.lngAvailable || station.lngAvailable,
+                lpgAvailable: osmStation.candidate.lpgAvailable || station.lpgAvailable,
+            };
+        });
+    } catch {
+        return stations;
+    }
 }
 
 function openingText(value) {
@@ -75,12 +112,20 @@ function openingEntries(openingTimes) {
 }
 
 function openingRows(openingTimes) {
+    if (typeof openingTimes === 'string') return `<div class="opening-row"><span>OSM</span><strong>${openingTimes}</strong></div>`;
     const entries = openingEntries(openingTimes);
     if (!entries.length) return '<p class="muted">Keine Öffnungszeiten verfügbar.</p>';
     return entries.map(([day, value]) => `<div class="opening-row"><span>${weekdayLabels[String(day).toLowerCase()] || day}</span><strong>${openingText(value)}</strong></div>`).join('');
 }
 
 function todayOpening(openingTimes) {
+    if (typeof openingTimes === 'string') {
+        if (openingTimes === '24/7') return '24 Stunden';
+        const abbreviations = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+        const today = abbreviations[new Date().getDay()];
+        const todayEntry = openingTimes.split(';').map((entry) => entry.trim()).find((entry) => entry.startsWith(today) || entry.startsWith('Mo-Fr') && ['Mo', 'Di', 'Mi', 'Do', 'Fr'].includes(today));
+        return todayEntry ? todayEntry.replace(/^[^ ]+\s*/, '') : 'Keine Angabe';
+    }
     if (!openingTimes || typeof openingTimes !== 'object') return 'Keine Angabe';
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const today = dayNames[new Date().getDay()];
@@ -104,7 +149,7 @@ async function showStationDetails(station) {
         const response = await fetch(`api.php?action=details&id=${encodeURIComponent(station.id)}`);
         const result = await response.json();
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || 'Details konnten nicht geladen werden.');
-        const details = result.station || result;
+        const details = { ...station, ...(result.station || result) };
         const openingTimes = details.openingTimes || details.openingHours || details.opening_hours || result.openingTimes || result.openingHours || result.opening_hours;
         stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><p class="today-opening"><strong>Heute:</strong> ${todayOpening(openingTimes)}</p><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
     } catch (error) {
@@ -175,7 +220,7 @@ async function search() {
             throw new Error(`Server liefert keine gültige JSON-Antwort (HTTP ${response.status}).`);
         }
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || `Serverfehler (HTTP ${response.status}).`);
-        const stations = sortStations(result.stations || []);
+        const stations = sortStations(await enrichWithOsm(result.stations || [], activeLocation.latitude, activeLocation.longitude, radius));
         renderStations(stations);
         map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
         setStatus(`${stations.length} Tankstellen im Umkreis von ${radius} km`);

@@ -88,6 +88,59 @@ try {
         exit;
     }
 
+    if ($action === 'osm') {
+        $latitude = filter_input(INPUT_GET, 'latitude', FILTER_VALIDATE_FLOAT);
+        $longitude = filter_input(INPUT_GET, 'longitude', FILTER_VALIDATE_FLOAT);
+        $radius = filter_input(INPUT_GET, 'radius', FILTER_VALIDATE_INT, ['options' => ['default' => 10, 'min_range' => 1, 'max_range' => 25]]);
+        if ($latitude === false || $longitude === false || $latitude === null || $longitude === null) {
+            throw new InvalidArgumentException('Standort fehlt.');
+        }
+
+        $cacheKey = sha1('osm:' . round($latitude, 3) . ':' . round($longitude, 3) . ':' . $radius);
+        $cachePath = data_path('cache/' . $cacheKey . '.json');
+        if (is_file($cachePath) && filemtime($cachePath) + 3600 > time()) {
+            echo file_get_contents($cachePath);
+            exit;
+        }
+
+        $radiusMeters = $radius * 1000;
+        $query = '[out:json][timeout:20];nwr["amenity"="fuel"](around:' . $radiusMeters . ',' . $latitude . ',' . $longitude . ');out center tags;';
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'POST',
+                'header' => "Content-Type: application/x-www-form-urlencoded\r\nUser-Agent: Tankradar/1.0 (private portal)\r\n",
+                'content' => http_build_query(['data' => $query]),
+                'timeout' => 20,
+                'ignore_errors' => true,
+            ],
+        ]);
+        $response = file_get_contents($config['overpass_url'] ?? 'https://overpass-api.de/api/interpreter', false, $context);
+        if ($response === false) {
+            throw new RuntimeException('OpenStreetMap ist momentan nicht erreichbar.');
+        }
+        $decodedResponse = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
+        $stations = array_map(static function (array $element): array {
+            $tags = $element['tags'] ?? [];
+            return [
+                'latitude' => $element['lat'] ?? $element['center']['lat'] ?? null,
+                'longitude' => $element['lon'] ?? $element['center']['lon'] ?? null,
+                'name' => $tags['name'] ?? null,
+                'street' => $tags['addr:street'] ?? null,
+                'houseNumber' => $tags['addr:housenumber'] ?? null,
+                'postCode' => $tags['addr:postcode'] ?? null,
+                'place' => $tags['addr:city'] ?? null,
+                'openingHours' => $tags['opening_hours'] ?? null,
+                'cngAvailable' => ($tags['fuel:cng'] ?? '') === 'yes',
+                'lngAvailable' => ($tags['fuel:lng'] ?? '') === 'yes',
+                'lpgAvailable' => ($tags['fuel:lpg'] ?? '') === 'yes',
+            ];
+        }, $decodedResponse['elements'] ?? []);
+        $result = ['ok' => true, 'stations' => $stations];
+        json_file_write($cachePath, $result);
+        echo json_encode($result, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
     if ($action === 'stations') {
         $latitude = filter_input(INPUT_GET, 'latitude', FILTER_VALIDATE_FLOAT);
         $longitude = filter_input(INPUT_GET, 'longitude', FILTER_VALIDATE_FLOAT);
