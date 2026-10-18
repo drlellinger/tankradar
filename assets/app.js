@@ -1,0 +1,69 @@
+const config = window.TANKRADAR_CONFIG;
+const map = L.map('map', { zoomControl: false }).setView([51.1657, 10.4515], 6);
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(map);
+
+let activeLocation = config.home;
+let activeMarkers = [];
+const statusElement = document.querySelector('#status');
+const listElement = document.querySelector('#station-list');
+const saveHomeButton = document.querySelector('#save-home-button');
+
+function setStatus(message, error = false) {
+    statusElement.textContent = message;
+    statusElement.classList.toggle('is-error', error);
+}
+
+function renderStations(stations) {
+    activeMarkers.forEach((marker) => marker.remove());
+    activeMarkers = [];
+    listElement.replaceChildren();
+
+    stations.forEach((station) => {
+        const marker = L.marker([station.lat, station.lng]).addTo(map);
+        marker.bindPopup(`<strong>${station.name}</strong><br>${station.price ? `${Number(station.price).toFixed(2)} € / l` : 'Preis nicht verfügbar'}`);
+        activeMarkers.push(marker);
+
+        const item = document.createElement('article');
+        item.className = 'station-item';
+        const favorite = config.favorites.includes(station.id);
+        item.innerHTML = `<div><h2>${station.name}</h2><p>${station.street} ${station.houseNumber}, ${station.postCode} ${station.place}</p><strong class="price">${station.price ? `${Number(station.price).toFixed(2)} € / l` : 'geschlossen'}</strong></div><button class="favorite-button${favorite ? ' is-favorite' : ''}" aria-label="Favorit umschalten" title="Favorit umschalten">${favorite ? '★' : '☆'}</button>`;
+        item.querySelector('.favorite-button').addEventListener('click', async () => {
+            const body = new URLSearchParams({ station_id: station.id });
+            const response = await fetch('api.php?action=favorites', { method: 'POST', body });
+            const result = await response.json();
+            if (result.ok) {
+                config.favorites = result.favorites;
+                renderStations(stations);
+            }
+        });
+        item.addEventListener('click', (event) => { if (!event.target.closest('button')) marker.openPopup(); });
+        listElement.append(item);
+    });
+}
+
+async function search() {
+    if (!activeLocation) {
+        setStatus('Bitte Standort erlauben oder zuerst einen Wohnort speichern.', true);
+        return;
+    }
+    setStatus('Preise werden geladen …');
+    const radius = document.querySelector('#radius').value;
+    const params = new URLSearchParams({ action: 'stations', latitude: activeLocation.latitude, longitude: activeLocation.longitude, radius });
+    try {
+        const response = await fetch(`api.php?${params}`);
+        const result = await response.json();
+        if (!result.ok) throw new Error(result.error);
+        renderStations(result.stations || []);
+        map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
+        setStatus(`${result.stations.length} Tankstellen im Umkreis von ${radius} km`);
+    } catch (error) {
+        setStatus(error.message, true);
+    }
+}
+
+document.querySelector('#radius').addEventListener('change', search);
+document.querySelector('#home-button').addEventListener('click', () => { activeLocation = config.home; search(); });
+document.querySelector('#locate-button').addEventListener('click', () => navigator.geolocation.getCurrentPosition((position) => { activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude }; saveHomeButton.disabled = false; search(); }, () => setStatus('Der Standort konnte nicht ermittelt werden.', true)));
+saveHomeButton.addEventListener('click', async () => { const body = new URLSearchParams(activeLocation); const response = await fetch('api.php?action=profile', { method: 'POST', body }); if ((await response.json()).ok) { config.home = activeLocation; saveHomeButton.disabled = true; setStatus('Wohnort gespeichert.'); } });
+if (activeLocation) search();
