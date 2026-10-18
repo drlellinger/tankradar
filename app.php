@@ -23,7 +23,7 @@ $user = current_user();
     </header>
     <main class="shell">
         <section class="hero-row">
-            <div><p class="eyebrow">Dein Preisradar</p><h1>Tankstellen in deiner Nähe</h1></div>
+            <div><h1>Tankstellen in deiner Nähe</h1></div>
             <button id="locate-button" class="secondary-button" type="button">Meinen Standort nutzen</button>
         </section>
         <section class="controls" aria-label="Sucheinstellungen">
