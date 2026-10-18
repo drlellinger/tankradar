@@ -67,16 +67,33 @@ function openingText(value) {
     return 'Geschlossen';
 }
 
+function openingEntries(openingTimes) {
+    if (Array.isArray(openingTimes)) {
+        return openingTimes.map((entry, index) => [entry.day || entry.text || entry.name || `Tag ${index + 1}`, entry.times || entry.opening || entry]);
+    }
+    return openingTimes && typeof openingTimes === 'object' ? Object.entries(openingTimes) : [];
+}
+
 function openingRows(openingTimes) {
-    if (!openingTimes || typeof openingTimes !== 'object') return '<p class="muted">Keine Öffnungszeiten verfügbar.</p>';
-    return Object.entries(openingTimes).map(([day, value]) => `<div class="opening-row"><span>${weekdayLabels[day.toLowerCase()] || day}</span><strong>${openingText(value)}</strong></div>`).join('');
+    const entries = openingEntries(openingTimes);
+    if (!entries.length) return '<p class="muted">Keine Öffnungszeiten verfügbar.</p>';
+    return entries.map(([day, value]) => `<div class="opening-row"><span>${weekdayLabels[String(day).toLowerCase()] || day}</span><strong>${openingText(value)}</strong></div>`).join('');
 }
 
 function todayOpening(openingTimes) {
     if (!openingTimes || typeof openingTimes !== 'object') return 'Keine Angabe';
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const today = dayNames[new Date().getDay()];
-    const todayValue = openingTimes[today] || openingTimes[today.slice(0, 2)] || openingTimes[weekdayLabels[today]];
+    const aliases = {
+        sunday: ['sunday', 'so', 'sonntag'], monday: ['monday', 'mo', 'montag'],
+        tuesday: ['tuesday', 'di', 'dienstag'], wednesday: ['wednesday', 'mi', 'mittwoch'],
+        thursday: ['thursday', 'do', 'donnerstag'], friday: ['friday', 'fr', 'freitag'],
+        saturday: ['saturday', 'sa', 'samstag'],
+    };
+    const entries = openingEntries(openingTimes);
+    const todayValue = entries.find(([day]) => aliases[today].includes(String(day).toLowerCase()))?.[1]
+        || openingTimes[today]
+        || openingTimes[today.slice(0, 2)];
     return todayValue === undefined ? 'Keine Angabe' : openingText(todayValue);
 }
 
@@ -88,7 +105,8 @@ async function showStationDetails(station) {
         const result = await response.json();
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || 'Details konnten nicht geladen werden.');
         const details = result.station || result;
-        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><p class="today-opening"><strong>Heute:</strong> ${todayOpening(details.openingTimes)}</p><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(details.openingTimes)}</div>`;
+        const openingTimes = details.openingTimes || details.openingHours || details.opening_hours || result.openingTimes || result.openingHours || result.opening_hours;
+        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><p class="today-opening"><strong>Heute:</strong> ${todayOpening(openingTimes)}</p><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
     } catch (error) {
         stationDetails.innerHTML = `<p class="error">${error.message}</p>`;
     }
