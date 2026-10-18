@@ -50,15 +50,25 @@ async function search() {
     setStatus('Preise werden geladen …');
     const radius = document.querySelector('#radius').value;
     const params = new URLSearchParams({ action: 'stations', latitude: activeLocation.latitude, longitude: activeLocation.longitude, radius });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 12000);
     try {
-        const response = await fetch(`api.php?${params}`);
-        const result = await response.json();
-        if (!result.ok) throw new Error(result.error);
+        const response = await fetch(`api.php?${params}`, { signal: controller.signal });
+        const responseText = await response.text();
+        let result;
+        try {
+            result = JSON.parse(responseText);
+        } catch {
+            throw new Error(`Server liefert keine gültige JSON-Antwort (HTTP ${response.status}).`);
+        }
+        if (!response.ok || !result.ok) throw new Error(result.error || result.message || `Serverfehler (HTTP ${response.status}).`);
         renderStations(result.stations || []);
         map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
-        setStatus(`${result.stations.length} Tankstellen im Umkreis von ${radius} km`);
+        setStatus(`${(result.stations || []).length} Tankstellen im Umkreis von ${radius} km`);
     } catch (error) {
-        setStatus(error.message, true);
+        setStatus(error.name === 'AbortError' ? 'Die Tankstellensuche hat zu lange gedauert.' : error.message, true);
+    } finally {
+        window.clearTimeout(timeout);
     }
 }
 

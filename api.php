@@ -86,8 +86,11 @@ try {
         if ($response === false) {
             throw new RuntimeException('Tankerkönig ist momentan nicht erreichbar.');
         }
-        json_decode($response, true, 512, JSON_THROW_ON_ERROR);
-        json_file_write($cachePath, json_decode($response, true, 512, JSON_THROW_ON_ERROR));
+        $decodedResponse = json_decode($response, true, 512, JSON_THROW_ON_ERROR);
+        if (($decodedResponse['ok'] ?? false) !== true) {
+            throw new RuntimeException((string) ($decodedResponse['message'] ?? 'Tankerkönig hat die Anfrage abgelehnt.'));
+        }
+        json_file_write($cachePath, $decodedResponse);
         echo $response;
         exit;
     }
