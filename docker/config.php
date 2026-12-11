@@ -17,6 +17,7 @@ return [
     'overpass_url' => $env('OVERPASS_URL', 'https://overpass-api.de/api/interpreter'),
     'cache_ttl_seconds' => (int) $env('CACHE_TTL_SECONDS', 300),
     'session_name' => 'tankradar_session',
+    'base_url' => $env('BASE_URL'),
     'favicon' => $env('FAVICON', 'assets/icon-32.png'),
     'apple_touch_icon' => $env('APPLE_TOUCH_ICON', 'assets/icon-180.png'),
     'timezone' => $env('TZ', 'Europe/Berlin'),

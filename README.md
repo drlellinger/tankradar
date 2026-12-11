@@ -9,7 +9,7 @@ Web-App, Hintergrund-Worker und Telegram-Bot laufen aus demselben Image. Alle Da
 ```sh
 cp .env.example .env            # Tankerkönig-Key und optional Telegram eintragen
 docker compose up -d --build
-docker compose exec -it web php bin/create-user.php dein-benutzername
+docker compose exec -it web php bin/create-user.php --admin dein-benutzername
 ```
 
 Der Container lauscht standardmäßig nur auf `127.0.0.1:8080` (`TANKRADAR_BIND`). Davor gehört ein Reverse-Proxy mit TLS, z. B. Caddy:
@@ -36,10 +36,10 @@ Datensicherung: Es genügt das Volume, z. B. `docker run --rm -v tankradar-data:
 
 1. `config.example.php` nach `config.php` kopieren und den Tankerkönig-API-Key eintragen.
    Diese Datei wird absichtlich nicht von Git erfasst und muss bei jedem neuen Deployment separat auf den Server übertragen werden.
-2. Einen Benutzer sicher per CLI anlegen:
+2. Den ersten Benutzer als Admin per CLI anlegen. Weitere Benutzer lädt der Admin im Portal ein (siehe „Benutzer & Einladungen“):
 
    ```sh
-   php bin/create-user.php dein-benutzername
+   php bin/create-user.php --admin dein-benutzername
    ```
 
 3. Alternativ `data/users.json` anhand von `data/users.example.json` mit einem Benutzer befüllen:
@@ -51,6 +51,25 @@ Datensicherung: Es genügt das Volume, z. B. `docker run --rm -v tankradar-data:
 4. `data/` muss für PHP und für den Worker beschreibbar sein. Besser liegt sie außerhalb des öffentlichen Webroots. Die mitgelieferte `.htaccess` sperrt Apache-Zugriffe auf die Dateien zusätzlich ab.
 5. Das Portal per HTTPS betreiben (für Web Push zwingend).
 6. Den Cronjob für den Hintergrund-Worker einrichten (siehe unten).
+
+## Benutzer & Einladungen
+
+Admins sehen im Portal den Punkt **Verwaltung**. Dort können sie:
+
+- **Einladungen erstellen**: optional mit Notiz, 1, 7 oder 30 Tage gültig. Der Link (`register.php?code=…`) wird kopiert oder auf dem Handy über „Teilen“ verschickt. Jeder Link funktioniert genau einmal und kann vorher widerrufen werden.
+- **Benutzer einsehen**: wer seit wann dabei ist, wer wen eingeladen hat, welche Kanäle und wie viele Alarme aktiv sind.
+- **Passwort-Reset-Links erzeugen**: 24 Stunden gültig, einmalig verwendbar. Nach dem Zurücksetzen wird der Benutzer auf allen Geräten abgemeldet.
+- **Benutzer löschen**: samt Alarmen, Push-Geräten und Telegram-Verknüpfung. Das eigene Konto lässt sich nicht löschen.
+
+Admin wird man nur über die Kommandozeile, nie über das Portal:
+
+```sh
+php bin/create-user.php --admin name     # neuen Admin anlegen
+php bin/set-role.php name admin          # bestehenden Benutzer zum Admin machen
+php bin/set-role.php name user           # Admin-Rechte entziehen
+```
+
+Die Links werden aus der aufgerufenen Adresse gebildet. Passt die nicht, z. B. hinter einem Proxy, legt `base_url` in `config.php` sie fest, etwa `'base_url' => 'https://tankradar.example.org/'`. Anmeldung, Registrierung und Passwort-Reset sind auf 10 Versuche pro 15 Minuten und IP-Adresse begrenzt.
 
 ## Preisüberwachung im Hintergrund
 

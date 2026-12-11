@@ -7,9 +7,11 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$username = trim($argv[1] ?? '');
+$arguments = array_slice($argv, 1);
+$isAdmin = in_array('--admin', $arguments, true);
+$username = trim((string) (array_values(array_filter($arguments, static fn (string $argument): bool => !str_starts_with($argument, '--')))[0] ?? ''));
 if ($username === '' || !preg_match('/^[A-Za-z0-9._-]{2,64}$/', $username)) {
-    fwrite(STDERR, "Aufruf: php bin/create-user.php BENUTZERNAME\n");
+    fwrite(STDERR, "Aufruf: php bin/create-user.php [--admin] BENUTZERNAME\n");
     exit(1);
 }
 
@@ -38,19 +40,22 @@ if ($password === '' || !hash_equals($password, $confirmation)) {
 require dirname(__DIR__) . '/src/bootstrap.php';
 
 $path = data_path('users.json');
-$created = json_file_update($path, [], static function (array &$users) use ($username, $password): bool {
-    foreach ($users as $user) {
-        if (($user['username'] ?? '') === $username) {
-            return false;
-        }
+$created = json_file_update($path, [], static function (array &$users) use ($username, $password, $isAdmin): bool {
+    if (username_taken($username, $users)) {
+        return false;
     }
-    $users[] = [
+    $user = [
         'id' => bin2hex(random_bytes(16)),
         'username' => $username,
         'password_hash' => password_hash($password, PASSWORD_DEFAULT),
         'favorites' => [],
         'home' => null,
+        'created_at' => time(),
     ];
+    if ($isAdmin) {
+        $user['role'] = 'admin';
+    }
+    $users[] = $user;
 
     return true;
 });
@@ -71,4 +76,4 @@ if (function_exists('posix_getuid') && posix_getuid() === 0) {
         chgrp($path, (int) $group);
     }
 }
-fwrite(STDOUT, "Benutzer '$username' wurde angelegt.\n");
+fwrite(STDOUT, ($isAdmin ? 'Admin' : 'Benutzer') . " '$username' wurde angelegt.\n");

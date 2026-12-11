@@ -22,6 +22,7 @@ $user = current_user();
     <header class="topbar">
         <a class="brand" href="app.php">Tankradar</a>
         <button id="alerts-button" class="quiet-button alerts-button" type="button">Alarme<span id="alerts-count" class="count-badge" hidden></span></button>
+        <?php if (user_is_admin($user)): ?><button id="admin-button" class="quiet-button admin-button" type="button">Verwaltung</button><?php endif; ?>
         <span class="user-label"><?= htmlspecialchars((string) ($user['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
         <a class="quiet-button" href="logout.php">Abmelden</a>
     </header>
@@ -76,6 +77,31 @@ $user = current_user();
         <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung.</p>
         <p id="alerts-status" class="status" role="status"></p>
     </dialog>
+    <?php if (user_is_admin($user)): ?>
+    <dialog id="admin-dialog" class="station-dialog alerts-dialog" aria-labelledby="admin-title">
+        <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
+        <p class="eyebrow">Admin</p>
+        <h2 id="admin-title">Verwaltung</h2>
+
+        <h3>Einladung erstellen</h3>
+        <form id="invite-form" class="summary-form">
+            <label class="grow">Notiz (optional)<input name="note" maxlength="80" placeholder="z. B. für Anna"></label>
+            <label>Gültig<select name="days"><option value="1">1 Tag</option><option value="7" selected>7 Tage</option><option value="30">30 Tage</option></select></label>
+            <button class="primary-button" type="submit">Erstellen</button>
+        </form>
+        <div id="share-box" class="share-box" hidden>
+            <p id="share-label" class="muted"></p>
+            <div class="share-row"><input id="share-url" readonly aria-label="Link"><button id="share-copy" class="secondary-button" type="button">Kopieren</button><button id="share-native" class="secondary-button" type="button" hidden>Teilen</button></div>
+        </div>
+
+        <h3>Einladungen &amp; Reset-Links</h3>
+        <div id="invite-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
+
+        <h3>Benutzer</h3>
+        <div id="user-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
+        <p id="admin-status" class="status" role="status"></p>
+    </dialog>
+    <?php endif; ?>
     <script>window.TANKRADAR_CONFIG = <?= json_encode(['tileUrl' => $config['tile_url'], 'tileAttribution' => $config['tile_attribution'], 'favorites' => $user['favorites'] ?? [], 'home' => $user['home'] ?? null], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="assets/app.js"></script>

@@ -659,3 +659,133 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 refreshAlertCount();
+
+/* ---------- Verwaltung (nur Admins) ---------- */
+
+const adminDialog = document.querySelector('#admin-dialog');
+if (adminDialog) {
+    const adminStatus = document.querySelector('#admin-status');
+    const shareBox = document.querySelector('#share-box');
+    const shareUrl = document.querySelector('#share-url');
+    const shareNative = document.querySelector('#share-native');
+    let shareText = '';
+
+    const setAdminStatus = (message, error = false) => {
+        adminStatus.textContent = message;
+        adminStatus.classList.toggle('is-error', error);
+    };
+    const formatDate = (timestamp) => new Date(timestamp * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const formatDateTime = (timestamp) => new Date(timestamp * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+    const showShare = (label, url, text) => {
+        shareBox.hidden = false;
+        document.querySelector('#share-label').textContent = label;
+        shareUrl.value = url;
+        shareText = text;
+        shareNative.hidden = !navigator.share;
+        shareBox.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    };
+
+    document.querySelector('#share-copy').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(shareUrl.value);
+        } catch {
+            shareUrl.select();
+            document.execCommand('copy');
+        }
+        setAdminStatus('Link kopiert.');
+    });
+    shareNative.addEventListener('click', () => navigator.share({ title: 'Tankradar', text: shareText, url: shareUrl.value }).catch(() => {}));
+
+    const renderInvites = (invites) => {
+        const list = document.querySelector('#invite-list');
+        if (!invites.length) {
+            list.innerHTML = '<p class="muted">Noch keine Einladungen.</p>';
+            return;
+        }
+        list.innerHTML = invites.map((invite) => {
+            const title = invite.type === 'reset' ? `Passwort-Reset für ${invite.for_user}` : (invite.note || 'Einladung');
+            let state = `Offen · gültig bis ${formatDateTime(invite.expires_at)}`;
+            if (invite.state === 'used') state = invite.type === 'reset' ? `Verwendet am ${formatDateTime(invite.used_at)}` : `Eingelöst von ${invite.used_by} am ${formatDate(invite.used_at)}`;
+            if (invite.state === 'expired') state = 'Abgelaufen';
+            const actions = invite.state === 'open'
+                ? `<button type="button" class="quiet-button" data-show="${escapeHtml(invite.id)}">Link</button><button type="button" class="quiet-button danger" data-revoke="${escapeHtml(invite.id)}">Widerrufen</button>`
+                : `<button type="button" class="quiet-button" data-revoke="${escapeHtml(invite.id)}">Entfernen</button>`;
+            return `<article class="alert-row${invite.state === 'open' ? '' : ' is-paused'}"><div><strong>${escapeHtml(title)}</strong><p>${escapeHtml(state)}</p><p class="muted">Erstellt von ${escapeHtml(invite.created_by)} am ${formatDate(invite.created_at)}</p></div><div class="alert-actions">${actions}</div></article>`;
+        }).join('');
+        list.querySelectorAll('[data-show]').forEach((button) => button.addEventListener('click', () => {
+            const invite = invites.find((entry) => entry.id === button.dataset.show);
+            const isReset = invite.type === 'reset';
+            showShare(isReset ? `Reset-Link für ${invite.for_user}, gültig bis ${formatDateTime(invite.expires_at)}` : `Einladung${invite.note ? ` (${invite.note})` : ''}, gültig bis ${formatDateTime(invite.expires_at)}`, invite.url,
+                isReset ? 'Hier kannst du dein Tankradar-Passwort neu setzen:' : 'Du bist zu Tankradar eingeladen:');
+        }));
+        list.querySelectorAll('[data-revoke]').forEach((button) => button.addEventListener('click', async () => {
+            await api('admin-invite-delete', { method: 'POST', form: { id: button.dataset.revoke } });
+            if (shareBox.hidden === false) shareBox.hidden = true;
+            loadAdmin();
+        }));
+    };
+
+    const renderUsers = (users) => {
+        const list = document.querySelector('#user-list');
+        list.innerHTML = users.map((user) => {
+            const badges = `${user.admin ? '<span class="role-badge">Admin</span>' : ''}${user.self ? '<span class="role-badge is-self">Du</span>' : ''}`;
+            const origin = [user.created_at ? `Seit ${formatDate(user.created_at)}` : null, user.invited_by ? `eingeladen von ${user.invited_by}` : null].filter(Boolean).join(', ');
+            const channels = [user.telegram ? 'Telegram' : null, user.push_devices ? `${user.push_devices} Push-Gerät${user.push_devices === 1 ? '' : 'e'}` : null, `${user.alerts} Alarm${user.alerts === 1 ? '' : 'e'}`].filter(Boolean).join(' · ');
+            return `<article class="alert-row"><div><strong>${escapeHtml(user.username)}</strong>${badges}${origin ? `<p>${escapeHtml(origin)}</p>` : ''}<p class="muted">${escapeHtml(channels)}</p></div>`
+                + `<div class="alert-actions"><button type="button" class="quiet-button" data-reset="${escapeHtml(user.id)}">Reset-Link</button>${user.self ? '' : `<button type="button" class="quiet-button danger" data-delete-user="${escapeHtml(user.id)}" data-name="${escapeHtml(user.username)}">Löschen</button>`}</div></article>`;
+        }).join('');
+        list.querySelectorAll('[data-reset]').forEach((button) => button.addEventListener('click', async () => {
+            try {
+                const result = await api('admin-reset-create', { method: 'POST', form: { user_id: button.dataset.reset } });
+                showShare(`Reset-Link für ${result.username}, gültig bis ${formatDateTime(result.expires_at)}. Ein älterer offener Link ist damit ungültig.`, result.url, 'Hier kannst du dein Tankradar-Passwort neu setzen:');
+                loadAdmin();
+            } catch (error) {
+                setAdminStatus(error.message, true);
+            }
+        }));
+        list.querySelectorAll('[data-delete-user]').forEach((button) => button.addEventListener('click', async () => {
+            if (!window.confirm(`${button.dataset.name} wirklich löschen? Alarme, Push-Geräte und die Telegram-Verknüpfung werden ebenfalls entfernt.`)) return;
+            try {
+                await api('admin-user-delete', { method: 'POST', form: { user_id: button.dataset.deleteUser } });
+                setAdminStatus(`${button.dataset.name} wurde gelöscht.`);
+                loadAdmin();
+            } catch (error) {
+                setAdminStatus(error.message, true);
+            }
+        }));
+    };
+
+    async function loadAdmin() {
+        try {
+            const overview = await api('admin-overview');
+            renderInvites(overview.invites);
+            renderUsers(overview.users);
+        } catch (error) {
+            setAdminStatus(error.message, true);
+        }
+    }
+
+    document.querySelector('#invite-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(event.target);
+        try {
+            const result = await api('admin-invite-create', { method: 'POST', form: data });
+            const note = String(data.get('note') || '').trim();
+            showShare(`Einladung${note ? ` (${note})` : ''}, gültig bis ${formatDateTime(result.expires_at)}. Der Link funktioniert genau einmal.`, result.url, 'Du bist zu Tankradar eingeladen:');
+            event.target.reset();
+            setAdminStatus('');
+            loadAdmin();
+        } catch (error) {
+            setAdminStatus(error.message, true);
+        }
+    });
+
+    document.querySelector('#admin-button').addEventListener('click', () => {
+        setAdminStatus('');
+        shareBox.hidden = true;
+        adminDialog.showModal();
+        loadAdmin();
+    });
+    adminDialog.querySelector('[data-close]').addEventListener('click', () => adminDialog.close());
+}

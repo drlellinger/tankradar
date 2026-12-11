@@ -8,6 +8,8 @@ return [
     'overpass_url' => 'https://overpass-api.de/api/interpreter',
     'cache_ttl_seconds' => 300,
     'session_name' => 'tankradar_session',
+    // Öffentliche Adresse für Einladungs- und Reset-Links (optional, sonst aus der Anfrage ermittelt)
+    // 'base_url' => 'https://tankradar.example.org/',
 
     // Icons: Pfad relativ zum Webroot oder absolute URL (PNG, SVG, ICO oder WebP).
     'favicon' => 'assets/icon-32.png',

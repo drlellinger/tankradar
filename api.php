@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/src/bootstrap.php';
-require_login();
+require_login(true);
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -103,6 +103,58 @@ function settings_view(array $user): array
         ] : null,
         'now' => time(),
     ];
+}
+
+function require_admin(array $user): void
+{
+    if (!user_is_admin($user)) {
+        http_response_code(403);
+        throw new RuntimeException('Nur für Admins.');
+    }
+}
+
+function admin_overview(string $adminId): array
+{
+    $users = users_all();
+    $names = array_column($users, 'username', 'id');
+    $alertCounts = array_count_values(array_column(alerts_all(), 'user_id'));
+    $pushCounts = array_count_values(array_column(json_file_read(data_path('push-subscriptions.json'), []), 'user_id'));
+    $now = time();
+
+    $userViews = array_map(static fn (array $user): array => [
+        'id' => $user['id'],
+        'username' => $user['username'],
+        'admin' => user_is_admin($user),
+        'self' => $user['id'] === $adminId,
+        'created_at' => $user['created_at'] ?? null,
+        'invited_by' => isset($user['invited_by']) ? ($names[$user['invited_by']] ?? 'gelöschter Benutzer') : null,
+        'telegram' => !empty($user['telegram_chat_id']),
+        'push_devices' => $pushCounts[$user['id']] ?? 0,
+        'alerts' => $alertCounts[$user['id']] ?? 0,
+    ], $users);
+    usort($userViews, static fn (array $first, array $second): int => strcasecmp($first['username'], $second['username']));
+
+    $invites = invites_all();
+    usort($invites, static fn (array $first, array $second): int => $second['created_at'] <=> $first['created_at']);
+    $inviteViews = array_map(static function (array $invite) use ($names, $now): array {
+        $state = !empty($invite['used_at']) ? 'used' : ($invite['expires_at'] <= $now ? 'expired' : 'open');
+
+        return [
+            'id' => $invite['id'],
+            'type' => $invite['type'],
+            'state' => $state,
+            'note' => $invite['note'],
+            'url' => $state === 'open' ? invite_url($invite) : null,
+            'for_user' => $invite['type'] === 'reset' ? ($names[$invite['user_id']] ?? 'gelöschter Benutzer') : null,
+            'created_by' => $names[$invite['created_by']] ?? 'gelöschter Benutzer',
+            'created_at' => $invite['created_at'],
+            'expires_at' => $invite['expires_at'],
+            'used_by' => isset($invite['used_by']) ? ($names[$invite['used_by']] ?? 'gelöschter Benutzer') : null,
+            'used_at' => $invite['used_at'] ?? null,
+        ];
+    }, $invites);
+
+    return ['ok' => true, 'users' => $userViews, 'invites' => $inviteViews, 'validity_days' => INVITE_VALIDITY_DAYS, 'now' => $now];
 }
 
 try {
@@ -357,6 +409,50 @@ try {
             push_subscription_remove((string) ($_POST['endpoint'] ?? ''), $userId);
             respond(settings_view($user));
 
+        case 'admin-overview':
+            require_admin($user);
+            respond(admin_overview($userId));
+
+        case 'admin-invite-create':
+            require_post();
+            require_admin($user);
+            $days = (int) ($_POST['days'] ?? 7);
+            if (!in_array($days, INVITE_VALIDITY_DAYS, true)) {
+                throw new InvalidArgumentException('Ungültige Gültigkeitsdauer.');
+            }
+            $invite = invite_create('invite', $userId, $days * 86400, (string) ($_POST['note'] ?? ''));
+            respond(['ok' => true, 'url' => invite_url($invite), 'expires_at' => $invite['expires_at']]);
+
+        case 'admin-invite-delete':
+            require_post();
+            require_admin($user);
+            if (!invite_delete((string) ($_POST['id'] ?? ''))) {
+                throw new InvalidArgumentException('Eintrag nicht gefunden.');
+            }
+            respond(['ok' => true]);
+
+        case 'admin-reset-create':
+            require_post();
+            require_admin($user);
+            $target = user_find((string) ($_POST['user_id'] ?? ''));
+            if ($target === null) {
+                throw new InvalidArgumentException('Benutzer nicht gefunden.');
+            }
+            $invite = invite_create('reset', $userId, RESET_VALIDITY_SECONDS, '', (string) $target['id']);
+            respond(['ok' => true, 'url' => invite_url($invite), 'username' => $target['username'], 'expires_at' => $invite['expires_at']]);
+
+        case 'admin-user-delete':
+            require_post();
+            require_admin($user);
+            $targetId = (string) ($_POST['user_id'] ?? '');
+            if ($targetId === $userId) {
+                throw new InvalidArgumentException('Du kannst dein eigenes Konto nicht löschen.');
+            }
+            if (!user_delete($targetId)) {
+                throw new InvalidArgumentException('Benutzer nicht gefunden.');
+            }
+            respond(['ok' => true]);
+
         case 'notify-test':
             require_post();
             if (!user_has_channel($user)) {
@@ -371,6 +467,8 @@ try {
 
     throw new InvalidArgumentException('Unbekannte Aktion.');
 } catch (Throwable $exception) {
-    http_response_code(400);
+    if (http_response_code() < 400) {
+        http_response_code(400);
+    }
     respond(['ok' => false, 'error' => $exception->getMessage()]);
 }

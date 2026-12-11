@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 require __DIR__ . '/src/bootstrap.php';
-$_SESSION = [];
-session_destroy();
+logout_session();
 header('Location: index.php');
 exit;

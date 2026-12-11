@@ -102,12 +102,21 @@ function data_path(string $file): string
     return rtrim((string) config_value('data_dir', dirname(__DIR__) . '/data'), '/') . '/' . $file;
 }
 
-function require_login(): void
+function require_login(bool $json = false): void
 {
-    if (empty($_SESSION['user_id'])) {
-        header('Location: index.php');
-        exit;
+    if (session_user_valid()) {
+        return;
     }
+
+    logout_session();
+    if ($json) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => 'Deine Sitzung ist abgelaufen. Bitte neu anmelden.']);
+    } else {
+        header('Location: index.php');
+    }
+    exit;
 }
 
 function users_all(): array
@@ -196,3 +205,4 @@ require __DIR__ . '/history.php';
 require __DIR__ . '/alerts.php';
 require __DIR__ . '/webpush.php';
 require __DIR__ . '/notify.php';
+require __DIR__ . '/accounts.php';
