@@ -42,16 +42,28 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     </header>
     <main class="shell">
         <section class="hero-row">
-            <div><h1>Tankstellen in deiner Nähe</h1></div>
-            <button id="locate-button" class="secondary-button" type="button">Meinen Standort nutzen</button>
+            <h1>Tankstellen in deiner Nähe</h1>
+            <div class="search-menu">
+                <button id="search-button" class="search-button" type="button" aria-expanded="false" aria-controls="search-panel">
+                    <span id="search-summary">Suche einstellen</span><span class="chevron" aria-hidden="true"></span>
+                </button>
+                <div id="search-panel" class="search-panel" role="group" aria-label="Sucheinstellungen" hidden>
+                    <div class="panel-group">
+                        <span class="panel-label">Standort</span>
+                        <div class="panel-buttons">
+                            <button id="locate-button" class="secondary-button" type="button">Meinen Standort nutzen</button>
+                            <button id="home-button" class="secondary-button" type="button">Wohnort laden</button>
+                        </div>
+                        <button id="save-home-button" class="link-button" type="button" hidden>Aktuellen Standort als Wohnort speichern</button>
+                    </div>
+                    <div class="panel-row">
+                        <label>Umkreis<select id="radius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></label>
+                        <label>Sortierung<select id="sort-order"><option value="distance">Entfernung</option><option value="price">E5-Preis</option></select></label>
+                    </div>
+                </div>
+            </div>
         </section>
-        <section class="controls" aria-label="Sucheinstellungen">
-            <label>Umkreis<select id="radius"><option value="5">5 km</option><option value="10" selected>10 km</option><option value="25">25 km</option><option value="50">50 km</option><option value="100">100 km</option></select></label>
-            <label>Sortierung<select id="sort-order"><option value="distance">Entfernung</option><option value="price">E5-Preis</option></select></label>
-            <button id="home-button" class="secondary-button" type="button">Wohnort laden</button>
-            <button id="save-home-button" class="secondary-button" type="button" disabled>Aktuellen Standort speichern</button>
-        </section>
-        <p id="status" class="status" role="status">Wähle einen Standort für die Suche.</p>
+        <p id="status" class="status" role="status">Wähle über „Standort wählen“ einen Standort für die Suche.</p>
         <section class="results-layout">
             <div id="map" aria-label="Karte mit Tankstellen"></div>
             <div id="station-list" class="station-list" aria-live="polite"></div>

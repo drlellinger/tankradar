@@ -96,3 +96,27 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 85% 0
 .brand-logo { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
 .auth-logo { display: block; width: 72px; height: 72px; margin: 0 0 1.1rem; border-radius: 18px; object-fit: cover; box-shadow: 0 10px 26px rgba(8,127,140,.25); }
 @media (prefers-color-scheme: dark) { .auth-logo { box-shadow: 0 10px 26px rgba(0,0,0,.45); } }
+
+/* Sucheinstellungen als Dropdown */
+.search-menu { position: relative; flex: 0 0 auto; }
+.search-button { display: inline-flex; align-items: center; gap: .6rem; padding: .7rem 1rem; color: #075d67; background: rgba(255,255,255,.75); border: 1px solid #cad5dc; border-radius: 999px; box-shadow: 0 6px 18px rgba(28,55,74,.07); font-size: .9rem; }
+.search-button:hover, .search-button[aria-expanded="true"] { background: #fff; border-color: #087f8c; }
+.chevron { width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); transition: transform 150ms ease; }
+.search-button[aria-expanded="true"] .chevron { transform: translateY(1px) rotate(-135deg); }
+.search-panel { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 1050; display: grid; gap: 1rem; width: min(24rem, calc(100vw - 2rem)); padding: 1rem; background: rgba(255,255,255,.97); border: 1px solid rgba(23,33,43,.08); border-radius: 16px; box-shadow: 0 18px 50px rgba(28,55,74,.18); }
+.panel-group { display: grid; gap: .45rem; }
+.panel-label { color: #53616d; font-size: .85rem; font-weight: 600; }
+.panel-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }.panel-buttons button { flex: 1 1 9rem; }
+.panel-buttons button:disabled { opacity: .5; cursor: not-allowed; }
+.panel-row { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
+.search-panel .link-button { justify-self: start; font-size: .85rem; }
+@media (prefers-color-scheme: dark) {
+	.search-button { color: #b8f0f0; background: rgba(30,42,49,.86); border-color: #40525d; box-shadow: none; }
+	.search-button:hover, .search-button[aria-expanded="true"] { background: #22313a; border-color: #6fd6dc; }
+	.search-panel { background: rgba(25,35,42,.98); border-color: rgba(232,238,242,.1); box-shadow: 0 18px 50px rgba(0,0,0,.45); }
+	.panel-label { color: #aab9c2; }
+}
+@media (max-width: 760px) {
+	.search-menu, .search-button { width: 100%; }.search-button { justify-content: space-between; }
+	.search-panel { left: 0; right: 0; width: auto; }
+}

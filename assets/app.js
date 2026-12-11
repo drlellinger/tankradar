@@ -216,11 +216,81 @@ async function search() {
     }
 }
 
-document.querySelector('#radius').addEventListener('change', search);
-document.querySelector('#sort-order').addEventListener('change', search);
-document.querySelector('#home-button').addEventListener('click', () => { activeLocation = config.home; search(); });
-document.querySelector('#locate-button').addEventListener('click', () => navigator.geolocation.getCurrentPosition((position) => { activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude }; saveHomeButton.disabled = false; search(); }, () => setStatus('Der Standort konnte nicht ermittelt werden.', true)));
-saveHomeButton.addEventListener('click', async () => { const body = new URLSearchParams(activeLocation); const response = await fetch('api.php?action=profile', { method: 'POST', body }); if ((await response.json()).ok) { config.home = activeLocation; saveHomeButton.disabled = true; setStatus('Wohnort gespeichert.'); } });
+/* ---------- Sucheinstellungen (Dropdown) ---------- */
+
+const radiusSelect = document.querySelector('#radius');
+const sortSelect = document.querySelector('#sort-order');
+const homeButton = document.querySelector('#home-button');
+const searchButton = document.querySelector('#search-button');
+const searchPanel = document.querySelector('#search-panel');
+let locationSource = config.home ? 'home' : null;
+
+// Umkreis und Sortierung merkt sich der Browser.
+for (const [select, key] of [[radiusSelect, 'tankradar.radius'], [sortSelect, 'tankradar.sort']]) {
+    try {
+        const stored = localStorage.getItem(key);
+        if (stored && [...select.options].some((option) => option.value === stored)) select.value = stored;
+    } catch {
+        // localStorage nicht verfügbar (z. B. privater Modus) – Standardwerte nutzen.
+    }
+    select.addEventListener('change', () => {
+        try { localStorage.setItem(key, select.value); } catch { /* ignorieren */ }
+        updateSearchSummary();
+        search();
+    });
+}
+
+function updateSearchSummary() {
+    const source = { home: 'Wohnort', gps: 'Mein Standort' }[locationSource] || 'Standort wählen';
+    document.querySelector('#search-summary').textContent = `${source} · ${radiusSelect.value} km · ${sortSelect.selectedOptions[0].textContent}`;
+    homeButton.disabled = !config.home;
+}
+
+function setSearchPanelOpen(open) {
+    searchPanel.hidden = !open;
+    searchButton.setAttribute('aria-expanded', String(open));
+}
+
+searchButton.addEventListener('click', () => setSearchPanelOpen(searchPanel.hidden));
+document.addEventListener('click', (event) => { if (!searchPanel.hidden && !event.target.closest('.search-menu')) setSearchPanelOpen(false); });
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !searchPanel.hidden) {
+        setSearchPanelOpen(false);
+        searchButton.focus();
+    }
+});
+
+homeButton.addEventListener('click', () => {
+    activeLocation = config.home;
+    locationSource = 'home';
+    saveHomeButton.hidden = true;
+    setSearchPanelOpen(false);
+    updateSearchSummary();
+    search();
+});
+document.querySelector('#locate-button').addEventListener('click', () => {
+    setStatus('Standort wird ermittelt …');
+    navigator.geolocation.getCurrentPosition((position) => {
+        activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+        locationSource = 'gps';
+        saveHomeButton.hidden = false;
+        setSearchPanelOpen(false);
+        updateSearchSummary();
+        search();
+    }, () => setStatus('Der Standort konnte nicht ermittelt werden.', true));
+});
+saveHomeButton.addEventListener('click', async () => {
+    const body = new URLSearchParams(activeLocation);
+    const response = await fetch('api.php?action=profile', { method: 'POST', body });
+    if ((await response.json()).ok) {
+        config.home = activeLocation;
+        locationSource = 'home';
+        saveHomeButton.hidden = true;
+        updateSearchSummary();
+        setStatus('Wohnort gespeichert.');
+    }
+});
+updateSearchSummary();
 document.querySelector('#close-dialog').addEventListener('click', () => stationDialog.close());
 if (activeLocation) search();
 
