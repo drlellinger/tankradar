@@ -26,6 +26,11 @@ function setStatus(message, error = false) {
     statusElement.classList.toggle('is-error', error);
 }
 
+/** Überzeile über der Überschrift: Ladezustand und Trefferzahl. */
+function setResultSummary(message) {
+    document.querySelector('#result-summary').textContent = message;
+}
+
 function priceLabel(price) {
     if (price === true) return 'verfügbar';
     return price === null || price === undefined || price === false ? '–' : `${Number(price).toFixed(2)} € / l`;
@@ -187,10 +192,12 @@ function renderStations(stations) {
 
 async function search() {
     if (!activeLocation) {
+        setResultSummary('');
         setStatus('Bitte Standort erlauben oder zuerst einen Wohnort speichern.', true);
         return;
     }
-    setStatus('Preise werden geladen …');
+    setStatus('');
+    setResultSummary('Preise werden geladen …');
     const radius = document.querySelector('#radius').value;
     const params = new URLSearchParams({ action: 'stations', latitude: activeLocation.latitude, longitude: activeLocation.longitude, radius });
     const controller = new AbortController();
@@ -208,8 +215,9 @@ async function search() {
         const stations = sortStations(await enrichWithOsm(result.stations || [], activeLocation.latitude, activeLocation.longitude, radius));
         renderStations(stations);
         map.setView([activeLocation.latitude, activeLocation.longitude], radius > 25 ? 9 : 11);
-        setStatus(`${stations.length} Tankstellen im Umkreis von ${radius} km`);
+        setResultSummary(`${stations.length} ${stations.length === 1 ? 'Tankstelle' : 'Tankstellen'} im Umkreis von ${radius} km`);
     } catch (error) {
+        setResultSummary('');
         setStatus(error.name === 'AbortError' ? 'Die Tankstellensuche hat zu lange gedauert.' : error.message, true);
     } finally {
         window.clearTimeout(timeout);
@@ -269,7 +277,7 @@ homeButton.addEventListener('click', () => {
     search();
 });
 document.querySelector('#locate-button').addEventListener('click', () => {
-    setStatus('Standort wird ermittelt …');
+    setResultSummary('Standort wird ermittelt …');
     navigator.geolocation.getCurrentPosition((position) => {
         activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
         locationSource = 'gps';
@@ -277,7 +285,10 @@ document.querySelector('#locate-button').addEventListener('click', () => {
         setSearchPanelOpen(false);
         updateSearchSummary();
         search();
-    }, () => setStatus('Der Standort konnte nicht ermittelt werden.', true));
+    }, () => {
+        setResultSummary('');
+        setStatus('Der Standort konnte nicht ermittelt werden.', true);
+    });
 });
 saveHomeButton.addEventListener('click', async () => {
     const body = new URLSearchParams(activeLocation);

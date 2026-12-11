@@ -42,7 +42,10 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     </header>
     <main class="shell">
         <section class="hero-row">
-            <h1>Tankstellen in deiner Nähe</h1>
+            <div class="hero-title">
+                <p id="result-summary" class="eyebrow" aria-live="polite"></p>
+                <h1>Tankstellen in deiner Nähe</h1>
+            </div>
             <div class="search-menu">
                 <button id="search-button" class="search-button" type="button" aria-expanded="false" aria-controls="search-panel">
                     <span id="search-summary">Suche einstellen</span><span class="chevron" aria-hidden="true"></span>

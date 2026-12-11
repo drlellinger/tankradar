@@ -120,3 +120,8 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 85% 0
 	.search-menu, .search-button { width: 100%; }.search-button { justify-content: space-between; }
 	.search-panel { left: 0; right: 0; width: auto; }
 }
+
+/* Trefferzahl als Überzeile; Statuszeile nur bei Meldungen */
+.hero-row { margin-bottom: 1rem; }
+#result-summary { min-height: 1.15em; }
+.status:empty { min-height: 0; margin: 0; }
