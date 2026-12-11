@@ -18,6 +18,46 @@ const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz2
 const INVITE_VALIDITY_DAYS = [1, 7, 30];
 const RESET_VALIDITY_SECONDS = 86400;
 
+const DISPLAY_NAME_MAX_LENGTH = 40;
+
+/** Anzeigename für Menschen; fällt auf den Benutzernamen zurück. */
+function user_display_name(array $user): string
+{
+    $name = trim((string) ($user['display_name'] ?? ''));
+
+    return $name !== '' ? $name : (string) ($user['username'] ?? '');
+}
+
+function normalize_display_name(string $name): string
+{
+    $name = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $name));
+    if (mb_strlen($name) > DISPLAY_NAME_MAX_LENGTH) {
+        throw new InvalidArgumentException('Der Anzeigename darf höchstens ' . DISPLAY_NAME_MAX_LENGTH . ' Zeichen lang sein.');
+    }
+
+    return $name;
+}
+
+/**
+ * Ändert das eigene Passwort. Andere Sitzungen werden abgemeldet, die aktuelle bleibt bestehen.
+ */
+function change_own_password(string $userId, string $current, string $password, string $confirmation): void
+{
+    $user = user_find($userId);
+    if ($user === null || !password_verify($current, (string) ($user['password_hash'] ?? ''))) {
+        throw new InvalidArgumentException('Das aktuelle Passwort ist nicht korrekt.');
+    }
+    validate_new_password($password, $confirmation);
+
+    $updated = user_update($userId, static function (array &$stored) use ($password): array {
+        $stored['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+        $stored['session_version'] = (int) ($stored['session_version'] ?? 0) + 1;
+
+        return $stored;
+    });
+    $_SESSION['session_version'] = $updated['session_version'];
+}
+
 function user_is_admin(?array $user): bool
 {
     return ($user['role'] ?? '') === 'admin';

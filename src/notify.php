@@ -168,7 +168,7 @@ function telegram_handle_message(array $message): void
         $code = telegram_issue_code($chatId, (string) ($message['from']['first_name'] ?? ''));
         $linked = array_column(array_filter(users_all(), static fn (array $user): bool => (string) ($user['telegram_chat_id'] ?? '') === $chatId), 'username');
         telegram_send_html($chatId, "Dein Tankradar-Code:\n\n<code>" . telegram_format_code($code) . "</code>\n\n"
-            . 'Gib ihn im Portal unter <b>Alarme → Telegram</b> ein. Er ist ' . intdiv(TELEGRAM_CODE_TTL_SECONDS, 60) . ' Minuten gültig.'
+            . 'Gib ihn im Portal unter <b>Menü → Einstellungen → Verknüpfungen</b> ein. Er ist ' . intdiv(TELEGRAM_CODE_TTL_SECONDS, 60) . ' Minuten gültig.'
             . ($linked !== [] ? "\n\nDieser Chat ist bereits verbunden mit: " . htmlspecialchars(implode(', ', $linked), ENT_NOQUOTES, 'UTF-8') . '.' : ''));
 
         return;

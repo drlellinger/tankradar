@@ -94,6 +94,8 @@ function settings_view(array $user): array
             'public_key' => $pushPublicKey,
             'endpoints' => array_column(push_subscriptions_for_user((string) $user['id']), 'endpoint'),
         ],
+        'username' => $user['username'],
+        'display_name' => trim((string) ($user['display_name'] ?? '')),
         'summary_time' => $user['summary_time'] ?? '',
         'summary_fuel' => $user['summary_fuel'] ?? '',
         'worker' => is_array($worker) ? [
@@ -124,6 +126,7 @@ function admin_overview(string $adminId): array
     $userViews = array_map(static fn (array $user): array => [
         'id' => $user['id'],
         'username' => $user['username'],
+        'display_name' => user_display_name($user),
         'admin' => user_is_admin($user),
         'self' => $user['id'] === $adminId,
         'created_at' => $user['created_at'] ?? null,
@@ -369,11 +372,31 @@ try {
             }
             $chatId = telegram_redeem_code($userId, (string) ($_POST['code'] ?? ''));
             try {
-                telegram_send($chatId, 'Tankradar verbunden', 'Ab jetzt bekommst du hier die Preisalarme für „' . $user['username'] . '“. Mit /stop trennst du die Verbindung.');
+                telegram_send($chatId, 'Hallo ' . user_display_name($user) . '!', 'Tankradar ist verbunden. Ab jetzt bekommst du hier deine Preisalarme. Mit /stop trennst du die Verbindung.');
             } catch (Throwable) {
                 // Verknüpfung gilt trotzdem; Versandfehler zeigt die Testnachricht.
             }
             respond(settings_view(user_find($userId) ?? $user));
+
+        case 'account':
+            require_post();
+            $displayName = normalize_display_name((string) ($_POST['display_name'] ?? ''));
+            $user = user_update($userId, static function (array &$storedUser) use ($displayName): array {
+                if ($displayName === '') {
+                    unset($storedUser['display_name']);
+                } else {
+                    $storedUser['display_name'] = $displayName;
+                }
+
+                return $storedUser;
+            });
+            respond(settings_view($user) + ['display_label' => user_display_name($user)]);
+
+        case 'password-change':
+            require_post();
+            rate_limit_hit('password-change', 10);
+            change_own_password($userId, (string) ($_POST['current_password'] ?? ''), (string) ($_POST['password'] ?? ''), (string) ($_POST['password_confirmation'] ?? ''));
+            respond(['ok' => true]);
 
         case 'telegram-unlink':
             require_post();

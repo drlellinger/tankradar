@@ -5,6 +5,8 @@ declare(strict_types=1);
 require __DIR__ . '/src/bootstrap.php';
 require_login();
 $user = current_user();
+$displayName = user_display_name($user);
+$escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
 ?>
 <!doctype html>
 <html lang="de">
@@ -21,10 +23,22 @@ $user = current_user();
 <body>
     <header class="topbar">
         <a class="brand" href="app.php">Tankradar</a>
-        <button id="alerts-button" class="quiet-button alerts-button" type="button">Alarme<span id="alerts-count" class="count-badge" hidden></span></button>
-        <?php if (user_is_admin($user)): ?><button id="admin-button" class="quiet-button admin-button" type="button">Verwaltung</button><?php endif; ?>
-        <span class="user-label"><?= htmlspecialchars((string) ($user['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-        <a class="quiet-button" href="logout.php">Abmelden</a>
+        <div class="menu-wrap">
+            <button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="main-menu">
+                <span class="menu-name" data-display-name><?= $escape($displayName) ?></span>
+                <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="visually-hidden">Menü öffnen</span>
+                <span id="alerts-count" class="count-badge menu-badge" hidden></span>
+            </button>
+            <nav id="main-menu" class="main-menu" aria-label="Hauptmenü" hidden>
+                <div class="menu-head"><strong data-display-name><?= $escape($displayName) ?></strong><span>@<?= $escape((string) $user['username']) ?></span></div>
+                <button type="button" data-open="alerts">Alarme<span id="menu-alerts-count" class="count-badge" hidden></span></button>
+                <button type="button" data-open="settings">Einstellungen</button>
+                <?php if (user_is_admin($user)): ?><button type="button" data-open="admin">Verwaltung</button><?php endif; ?>
+                <hr>
+                <a href="logout.php">Abmelden</a>
+            </nav>
+        </div>
     </header>
     <main class="shell">
         <section class="hero-row">
@@ -50,14 +64,25 @@ $user = current_user();
     <dialog id="alerts-dialog" class="station-dialog alerts-dialog" aria-labelledby="alerts-title">
         <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
         <p class="eyebrow">Hintergrundüberwachung</p>
-        <h2 id="alerts-title">Alarme &amp; Benachrichtigungen</h2>
+        <h2 id="alerts-title">Meine Alarme</h2>
         <p id="worker-status" class="worker-status muted"></p>
-
-        <h3>Meine Alarme</h3>
         <div id="alerts-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
-        <p class="muted hint">Neue Alarme legst du in der Detailansicht einer Tankstelle an.</p>
+        <p class="muted hint">Neue Alarme legst du in der Detailansicht einer Tankstelle an. Benachrichtigungskanäle richtest du unter <button type="button" class="link-button" data-open="settings">Einstellungen</button> ein.</p>
+        <p id="alerts-status" class="status" role="status"></p>
+    </dialog>
+    <dialog id="settings-dialog" class="station-dialog alerts-dialog" aria-labelledby="settings-title">
+        <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
+        <p class="eyebrow">Konto</p>
+        <h2 id="settings-title">Einstellungen</h2>
 
-        <h3>Benachrichtigungen</h3>
+        <h3>Profil</h3>
+        <form id="profile-form" class="summary-form">
+            <label class="grow">Anzeigename<input name="display_name" id="display-name" maxlength="40" autocomplete="nickname" placeholder="<?= $escape((string) $user['username']) ?>"></label>
+            <button class="secondary-button" type="submit">Speichern</button>
+        </form>
+        <p class="muted hint">Angemeldet als <strong>@<?= $escape((string) $user['username']) ?></strong>. Den Benutzernamen zum Anmelden kann nur ein Admin ändern.</p>
+
+        <h3>Verknüpfungen</h3>
         <div class="channel-row">
             <div><strong>Telegram</strong><p id="telegram-state" class="muted">–</p></div>
             <div class="channel-actions" id="telegram-actions"></div>
@@ -75,7 +100,17 @@ $user = current_user();
             <button class="secondary-button" type="submit">Speichern</button>
         </form>
         <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung.</p>
-        <p id="alerts-status" class="status" role="status"></p>
+
+        <h3>Passwort ändern</h3>
+        <form id="password-form" class="stack password-form">
+            <input type="text" name="username" value="<?= $escape((string) $user['username']) ?>" autocomplete="username" hidden>
+            <label>Aktuelles Passwort<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <label>Neues Passwort<input type="password" name="password" autocomplete="new-password" minlength="<?= PASSWORD_MIN_LENGTH ?>" required></label>
+            <label>Neues Passwort wiederholen<input type="password" name="password_confirmation" autocomplete="new-password" minlength="<?= PASSWORD_MIN_LENGTH ?>" required></label>
+            <button class="secondary-button" type="submit">Passwort ändern</button>
+        </form>
+        <p class="muted hint">Mindestens <?= PASSWORD_MIN_LENGTH ?> Zeichen. Andere Geräte werden danach abgemeldet.</p>
+        <p id="settings-status" class="status" role="status"></p>
     </dialog>
     <?php if (user_is_admin($user)): ?>
     <dialog id="admin-dialog" class="station-dialog alerts-dialog" aria-labelledby="admin-title">

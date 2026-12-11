@@ -453,7 +453,7 @@ function renderStationAlerts(container, station, stationAlerts) {
             refreshAlertCount();
             await loadStationWatch(station);
             const notice = container.querySelector('[data-form-status]');
-            notice.textContent = result.has_channel ? 'Alarm angelegt.' : 'Alarm angelegt. Richte unter „Alarme“ noch Telegram oder Push ein, damit du benachrichtigt wirst.';
+            notice.textContent = result.has_channel ? 'Alarm angelegt.' : 'Alarm angelegt. Richte unter Menü → Einstellungen noch Telegram oder Push ein, damit du benachrichtigt wirst.';
         } catch (error) {
             formStatus.textContent = error.message;
             formStatus.classList.add('is-error');
@@ -467,7 +467,15 @@ function renderStationAlerts(container, station, stationAlerts) {
     syncFields();
 }
 
-/* ---------- Dialog „Alarme & Benachrichtigungen“ ---------- */
+/* ---------- Dialoge „Alarme“ und „Einstellungen“ ---------- */
+
+const settingsDialog = document.querySelector('#settings-dialog');
+
+function setSettingsStatus(message, error = false) {
+    const element = document.querySelector('#settings-status');
+    element.textContent = message;
+    element.classList.toggle('is-error', error);
+}
 
 function setAlertsStatus(message, error = false) {
     alertsStatus.textContent = message;
@@ -478,9 +486,10 @@ async function refreshAlertCount() {
     try {
         const { alerts } = await api('alerts');
         const active = alerts.filter((alert) => alert.enabled).length;
-        const badge = document.querySelector('#alerts-count');
-        badge.textContent = active;
-        badge.hidden = active === 0;
+        document.querySelectorAll('#alerts-count, #menu-alerts-count').forEach((badge) => {
+            badge.textContent = active;
+            badge.hidden = active === 0;
+        });
         return alerts;
     } catch {
         return [];
@@ -551,9 +560,9 @@ function renderTelegram(settings) {
         event.preventDefault();
         try {
             applySettings(await api('telegram-link', { method: 'POST', form: new FormData(event.target) }));
-            setAlertsStatus('Telegram ist verbunden.');
+            setSettingsStatus('Telegram ist verbunden.');
         } catch (error) {
-            setAlertsStatus(error.message, true);
+            setSettingsStatus(error.message, true);
         }
     });
 }
@@ -606,9 +615,9 @@ async function renderPush(settings) {
             if (subscription) await subscription.unsubscribe();
             const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(settings.push.public_key) });
             applySettings(await api('push-subscribe', { method: 'POST', json: created.toJSON() }));
-            setAlertsStatus('Push-Benachrichtigungen sind auf diesem Gerät aktiv.');
+            setSettingsStatus('Push-Benachrichtigungen sind auf diesem Gerät aktiv.');
         } catch (error) {
-            setAlertsStatus(error.message, true);
+            setSettingsStatus(error.message, true);
         }
     });
     actions.append(button);
@@ -635,23 +644,89 @@ async function openAlertsDialog() {
     }
 }
 
-document.querySelector('#alerts-button').addEventListener('click', openAlertsDialog);
+async function openSettingsDialog() {
+    setSettingsStatus('');
+    alertsDialog.close();
+    settingsDialog.showModal();
+    try {
+        const settings = await api('settings');
+        applySettings(settings);
+        document.querySelector('#display-name').value = settings.display_name || '';
+    } catch (error) {
+        setSettingsStatus(error.message, true);
+    }
+}
+
 alertsDialog.querySelector('[data-close]').addEventListener('click', () => alertsDialog.close());
+settingsDialog.querySelector('[data-close]').addEventListener('click', () => settingsDialog.close());
+document.querySelectorAll('[data-open="alerts"]').forEach((button) => button.addEventListener('click', openAlertsDialog));
+document.querySelectorAll('[data-open="settings"]').forEach((button) => button.addEventListener('click', openSettingsDialog));
+
+document.querySelector('#profile-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+        const result = await api('account', { method: 'POST', form: new FormData(event.target) });
+        document.querySelectorAll('[data-display-name]').forEach((element) => { element.textContent = result.display_label; });
+        document.querySelector('#display-name').value = result.display_name || '';
+        setSettingsStatus(result.display_name ? `Anzeigename gespeichert: ${result.display_name}` : 'Anzeigename entfernt, es wird dein Benutzername angezeigt.');
+    } catch (error) {
+        setSettingsStatus(error.message, true);
+    }
+});
+
+document.querySelector('#password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+        await api('password-change', { method: 'POST', form: new FormData(event.target) });
+        event.target.reset();
+        setSettingsStatus('Passwort geändert. Andere Geräte wurden abgemeldet.');
+    } catch (error) {
+        setSettingsStatus(error.message, true);
+    }
+});
+
+/* ---------- Menü ---------- */
+
+const menuButton = document.querySelector('#menu-button');
+const mainMenu = document.querySelector('#main-menu');
+
+function setMenuOpen(open) {
+    mainMenu.hidden = !open;
+    menuButton.setAttribute('aria-expanded', String(open));
+    if (open) mainMenu.querySelector('button, a')?.focus();
+}
+
+menuButton.addEventListener('click', () => setMenuOpen(mainMenu.hidden));
+mainMenu.addEventListener('click', (event) => { if (event.target.closest('button, a')) setMenuOpen(false); });
+document.addEventListener('click', (event) => { if (!mainMenu.hidden && !event.target.closest('.menu-wrap')) setMenuOpen(false); });
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !mainMenu.hidden) {
+        setMenuOpen(false);
+        menuButton.focus();
+    }
+});
+mainMenu.addEventListener('keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
+    event.preventDefault();
+    const items = [...mainMenu.querySelectorAll('button, a')];
+    const index = items.indexOf(document.activeElement);
+    items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+});
 document.querySelector('#test-notification').addEventListener('click', async () => {
     try {
         const result = await api('notify-test', { method: 'POST' });
-        setAlertsStatus(`Testnachricht an ${result.sent} Kanal/Kanäle gesendet.${result.errors.length ? ` Fehler: ${result.errors.join('; ')}` : ''}`, result.errors.length > 0);
+        setSettingsStatus(`Testnachricht an ${result.sent} Kanal/Kanäle gesendet.${result.errors.length ? ` Fehler: ${result.errors.join('; ')}` : ''}`, result.errors.length > 0);
     } catch (error) {
-        setAlertsStatus(error.message, true);
+        setSettingsStatus(error.message, true);
     }
 });
 document.querySelector('#summary-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {
         applySettings(await api('settings', { method: 'POST', form: new FormData(event.target) }));
-        setAlertsStatus(currentSettings.summary_time ? `Zusammenfassung täglich um ${currentSettings.summary_time} Uhr.` : 'Tägliche Zusammenfassung ist aus.');
+        setSettingsStatus(currentSettings.summary_time ? `Zusammenfassung täglich um ${currentSettings.summary_time} Uhr.` : 'Tägliche Zusammenfassung ist aus.');
     } catch (error) {
-        setAlertsStatus(error.message, true);
+        setSettingsStatus(error.message, true);
     }
 });
 
@@ -781,7 +856,7 @@ if (adminDialog) {
         }
     });
 
-    document.querySelector('#admin-button').addEventListener('click', () => {
+    document.querySelector('[data-open="admin"]').addEventListener('click', () => {
         setAdminStatus('');
         shareBox.hidden = true;
         adminDialog.showModal();
