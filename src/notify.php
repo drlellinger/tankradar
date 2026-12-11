@@ -63,6 +63,34 @@ function telegram_state_update(array $changes): void
     });
 }
 
+/**
+ * Benutzername des Bots für den t.me-Link. Normalerweise schreibt ihn der
+ * Bot-Dienst beim Start; läuft der (noch) nicht, wird einmal getMe gefragt –
+ * höchstens alle 10 Minuten, damit die Einstellungsseite nicht bremst.
+ */
+function telegram_bot_username(): ?string
+{
+    $valid = static fn (mixed $name): bool => is_string($name) && preg_match('/^[A-Za-z0-9_]{5,32}$/', $name) === 1;
+    $state = telegram_state();
+    if ($valid($state['bot_username'] ?? null)) {
+        return $state['bot_username'];
+    }
+    if (!telegram_configured() || (int) ($state['bot_username_checked_at'] ?? 0) > time() - 600) {
+        return null;
+    }
+    telegram_state_update(['bot_username_checked_at' => time()]);
+    try {
+        $name = telegram_api('getMe', [], 5)['username'] ?? null;
+    } catch (Throwable) {
+        return null;
+    }
+    if (!$valid($name)) {
+        return null;
+    }
+    telegram_state_update(['bot_username' => $name]);
+    return $name;
+}
+
 function telegram_normalize_code(string $code): string
 {
     return strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));

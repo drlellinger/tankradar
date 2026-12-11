@@ -87,7 +87,7 @@ function settings_view(array $user): array
         'telegram' => [
             'configured' => telegram_configured(),
             'linked' => !empty($user['telegram_chat_id']),
-            'bot_username' => telegram_state()['bot_username'] ?? null,
+            'bot_username' => telegram_bot_username(),
             'bot_running' => (int) (telegram_state()['last_poll_at'] ?? 0) > time() - 180,
         ],
         'push' => [

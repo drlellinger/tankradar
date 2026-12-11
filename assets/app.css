@@ -156,3 +156,11 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 	.skeleton { background-image: linear-gradient(90deg, #2a3a43 0%, #364953 50%, #2a3a43 100%); }
 }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* Direktlink zum Telegram-Bot */
+.telegram-open { display: inline-flex; align-items: center; padding: .7rem 1rem; color: #fff !important; font-weight: 650; text-decoration: none; background: #229ed9; border-radius: 11px; white-space: nowrap; }
+.telegram-open:hover { background: #1b8bc0; }
+.telegram-open:focus-visible { outline: 3px solid rgba(34,158,217,.35); outline-offset: 2px; }
+
+/* Kopfleiste bündig mit dem Inhalt (.shell: max. 1180px, mind. 1rem Rand) */
+.topbar { padding-inline: max(1rem, calc((100% - 1180px) / 2)); }

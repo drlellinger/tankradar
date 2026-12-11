@@ -654,10 +654,14 @@ function renderTelegram(settings) {
         return;
     }
 
-    const bot = telegram.bot_username ? `<a href="https://t.me/${encodeURIComponent(telegram.bot_username)}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'den Tankradar-Bot';
-    state.innerHTML = `Schicke <code>/start</code> an ${bot} und gib den Code hier ein.`
+    const botUrl = telegram.bot_username ? `https://t.me/${encodeURIComponent(telegram.bot_username)}` : '';
+    const bot = botUrl ? `<a href="${botUrl}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'den Tankradar-Bot';
+    state.innerHTML = (botUrl
+        ? `Öffne ${bot} in Telegram, tippe auf <b>Starten</b> (oder schicke <code>/start</code>) und gib den Code hier ein.`
+        : `Schicke <code>/start</code> an ${bot} und gib den Code hier ein.`)
         + (telegram.bot_running ? '' : '<br><span class="is-error">Der Bot-Dienst antwortet gerade nicht. Läuft bin/telegram-bot.php?</span>');
-    actions.innerHTML = '<form class="telegram-code-form"><input name="code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Telegram-Code" required><button type="submit" class="secondary-button">Verbinden</button></form>';
+    actions.innerHTML = (botUrl ? `<a class="secondary-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">In Telegram öffnen</a>` : '')
+        + '<form class="telegram-code-form"><input name="code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Telegram-Code" required><button type="submit" class="secondary-button">Verbinden</button></form>';
     actions.querySelector('form').addEventListener('submit', async (event) => {
         event.preventDefault();
         try {
