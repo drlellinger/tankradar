@@ -22,7 +22,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="app.php">Tankradar</a>
+        <a class="brand" href="app.php"><img class="brand-logo" src="<?= logo_url() ?>" alt="" width="30" height="30">Tankradar</a>
         <div class="menu-wrap">
             <button id="menu-button" class="menu-button" type="button" aria-expanded="false" aria-controls="main-menu">
                 <span class="menu-name" data-display-name><?= $escape($displayName) ?></span>

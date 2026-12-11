@@ -35,6 +35,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 </head>
 <body class="auth-page">
     <main class="auth-card" aria-labelledby="reset-title">
+        <img class="auth-logo" src="<?= logo_url() ?>" alt="" width="72" height="72">
         <p class="eyebrow">Passwort zurücksetzen</p>
         <h1 id="reset-title">Neues Passwort</h1>
         <?php if ($error !== null): ?><p class="error" role="alert"><?= $escape($error) ?></p><?php endif; ?>

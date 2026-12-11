@@ -14,6 +14,7 @@ return [
     // Icons: Pfad relativ zum Webroot oder absolute URL (PNG, SVG, ICO oder WebP).
     'favicon' => 'assets/icon-32.png',
     'apple_touch_icon' => 'assets/icon-180.png',   // 180 × 180 px, ohne Transparenz
+    'logo' => 'assets/icon-192.png',               // Kopfzeile und Anmeldeseiten, quadratisch
     'timezone' => 'Europe/Berlin',
 
     // Hintergrund-Worker (bin/worker.php)

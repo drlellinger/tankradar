@@ -20,6 +20,7 @@ return [
     'base_url' => $env('BASE_URL'),
     'favicon' => $env('FAVICON', 'assets/icon-32.png'),
     'apple_touch_icon' => $env('APPLE_TOUCH_ICON', 'assets/icon-180.png'),
+    'logo' => $env('LOGO', 'assets/icon-192.png'),
     'timezone' => $env('TZ', 'Europe/Berlin'),
     'data_dir' => $env('TANKRADAR_DATA_DIR', '/data'),
 

@@ -45,9 +45,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 </head>
 <body class="auth-page">
     <main class="auth-card" aria-labelledby="login-title">
-        <p class="eyebrow">Privater Preisvergleich</p>
+        <img class="auth-logo" src="<?= logo_url() ?>" alt="" width="72" height="72">
         <h1 id="login-title">Tankradar</h1>
-        <p class="muted">Finde den besten Preis in deiner Nähe.</p>
+        <p class="muted">Verfolge den besten Preis von Tankstellen in deiner Nähe.</p>
         <?php if ($notice !== null): ?><p class="notice" role="status"><?= htmlspecialchars($notice, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
         <?php if ($error !== null): ?><p class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p><?php endif; ?>
         <form method="post" class="stack">

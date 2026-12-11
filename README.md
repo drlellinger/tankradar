@@ -141,7 +141,7 @@ Web Push funktioniert ohne zusätzliche Bibliotheken, setzt aber HTTPS und die P
 
 ## Icons
 
-Favicon und Apple-Touch-Icon lassen sich in `config.php` ändern (`favicon`, `apple_touch_icon`). Mit Docker geht das über `FAVICON` und `APPLE_TOUCH_ICON` in `.env`. Erlaubt sind Pfade relativ zum Webroot oder absolute URLs; PNG, SVG, ICO und WebP werden erkannt. Das Apple-Touch-Icon sollte 180 × 180 px groß sein und keine Transparenz haben.
+Favicon, Apple-Touch-Icon und das Logo in Kopfzeile und Anmeldeseiten lassen sich in `config.php` ändern (`favicon`, `apple_touch_icon`, `logo`). Mit Docker geht das über `FAVICON`, `APPLE_TOUCH_ICON` und `LOGO` in `.env`. Erlaubt sind Pfade relativ zum Webroot oder absolute URLs; PNG, SVG, ICO und WebP werden erkannt. Das Apple-Touch-Icon sollte 180 × 180 px groß sein und keine Transparenz haben.
 
 Unter Docker müssen eigene Dateien in den Container gemountet werden, z. B. in `compose.override.yaml`:
 

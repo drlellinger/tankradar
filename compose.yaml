@@ -15,6 +15,7 @@ x-tankradar: &tankradar
     BASE_URL: ${BASE_URL:-}
     FAVICON: ${FAVICON:-}
     APPLE_TOUCH_ICON: ${APPLE_TOUCH_ICON:-}
+    LOGO: ${LOGO:-}
     TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
     TELEGRAM_API_URL: ${TELEGRAM_API_URL:-}
     PUSH_SUBJECT: ${PUSH_SUBJECT:-mailto:admin@example.org}

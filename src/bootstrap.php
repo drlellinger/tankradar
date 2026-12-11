@@ -173,19 +173,30 @@ function format_price(float $price): string
 
 /**
  * <link>-Tags für Favicon und Apple-Touch-Icon. Pfade (relativ zum Webroot oder absolute URLs)
- * kommen aus config.php ('favicon', 'apple_touch_icon'). Lokale Dateien bekommen einen
- * Versionsparameter, damit Browser ein geändertes Icon nicht aus dem Cache zeigen.
+ * kommen aus config.php ('favicon', 'apple_touch_icon').
  */
+/**
+ * HTML-escapte URL eines Assets. Lokale Dateien bekommen einen Versionsparameter,
+ * damit Browser eine geänderte Datei nicht aus dem Cache zeigen.
+ */
+function asset_url(string $path): string
+{
+    $file = dirname(__DIR__) . '/' . ltrim((string) parse_url($path, PHP_URL_PATH), '/');
+    if (!preg_match('#^(https?:)?//#', $path) && is_file($file)) {
+        $path .= (str_contains($path, '?') ? '&' : '?') . 'v=' . filemtime($file);
+    }
+
+    return htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+}
+
+/** Logo für Kopfzeile und Anmeldeseiten (config 'logo'). */
+function logo_url(): string
+{
+    return asset_url((string) config_value('logo', 'assets/icon-192.png'));
+}
+
 function icon_links(): string
 {
-    $icon = static function (string $path): string {
-        $file = dirname(__DIR__) . '/' . ltrim($path, '/');
-        if (!preg_match('#^(https?:)?//#', $path) && is_file($file)) {
-            $path .= (str_contains($path, '?') ? '&' : '?') . 'v=' . filemtime($file);
-        }
-
-        return htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
-    };
     $types = ['png' => 'image/png', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'webp' => 'image/webp'];
 
     $favicon = (string) config_value('favicon', 'assets/icon-32.png');
@@ -193,8 +204,8 @@ function icon_links(): string
     $extension = strtolower(pathinfo((string) parse_url($favicon, PHP_URL_PATH), PATHINFO_EXTENSION));
     $type = isset($types[$extension]) ? ' type="' . $types[$extension] . '"' : '';
 
-    return '<link rel="icon" href="' . $icon($favicon) . '"' . $type . ">\n"
-        . '    <link rel="apple-touch-icon" href="' . $icon($appleTouchIcon) . "\">\n";
+    return '<link rel="icon" href="' . asset_url($favicon) . '"' . $type . ">\n"
+        . '    <link rel="apple-touch-icon" href="' . asset_url($appleTouchIcon) . "\">\n";
 }
 
 const FUEL_LABELS = ['e5' => 'Super E5', 'e10' => 'Super E10', 'diesel' => 'Diesel'];

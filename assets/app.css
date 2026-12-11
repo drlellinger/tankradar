@@ -90,3 +90,9 @@ body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 85% 0
 }
 @media (max-width: 520px) { .menu-name { display: none; } .menu-button { padding: .55rem .65rem; } }
 .topbar { z-index: 1100; }#map { isolation: isolate; }
+
+/* Logo */
+.brand { display: inline-flex; align-items: center; gap: .6rem; }
+.brand-logo { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 8px; object-fit: cover; }
+.auth-logo { display: block; width: 72px; height: 72px; margin: 0 0 1.1rem; border-radius: 18px; object-fit: cover; box-shadow: 0 10px 26px rgba(8,127,140,.25); }
+@media (prefers-color-scheme: dark) { .auth-logo { box-shadow: 0 10px 26px rgba(0,0,0,.45); } }

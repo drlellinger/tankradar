@@ -35,6 +35,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 </head>
 <body class="auth-page">
     <main class="auth-card" aria-labelledby="register-title">
+        <img class="auth-logo" src="<?= logo_url() ?>" alt="" width="72" height="72">
         <p class="eyebrow">Einladung</p>
         <h1 id="register-title">Konto anlegen</h1>
         <?php if ($error !== null): ?><p class="error" role="alert"><?= $escape($error) ?></p><?php endif; ?>
