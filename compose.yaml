@@ -1,0 +1,47 @@
+# Tankradar: docker compose up -d --build
+# Einstellungen in .env (Vorlage: .env.example). TLS übernimmt ein vorgeschalteter Reverse-Proxy.
+
+x-tankradar: &tankradar
+  build: .
+  image: tankradar:local
+  restart: unless-stopped
+  init: true
+  volumes:
+    - tankradar-data:/data
+  environment:
+    TANKERKOENIG_API_KEY: ${TANKERKOENIG_API_KEY:?TANKERKOENIG_API_KEY in .env setzen}
+    TANKERKOENIG_BASE_URL: ${TANKERKOENIG_BASE_URL:-}
+    TZ: ${TZ:-Europe/Berlin}
+    FAVICON: ${FAVICON:-}
+    APPLE_TOUCH_ICON: ${APPLE_TOUCH_ICON:-}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    TELEGRAM_API_URL: ${TELEGRAM_API_URL:-}
+    PUSH_SUBJECT: ${PUSH_SUBJECT:-mailto:admin@example.org}
+    WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-600}
+    WORKER_JITTER_SECONDS: ${WORKER_JITTER_SECONDS:-90}
+    ALERT_REARM_MARGIN: ${ALERT_REARM_MARGIN:-0.02}
+    HISTORY_RETENTION_DAYS: ${HISTORY_RETENTION_DAYS:-30}
+
+services:
+  web:
+    <<: *tankradar
+    ports:
+      - "${TANKRADAR_BIND:-127.0.0.1:8080}:80"
+
+  worker:
+    <<: *tankradar
+    command: worker
+    stop_signal: SIGTERM
+    depends_on:
+      - web
+
+  bot:
+    <<: *tankradar
+    command: bot
+    stop_signal: SIGTERM
+    depends_on:
+      - web
+
+volumes:
+  tankradar-data:
+    name: tankradar-data

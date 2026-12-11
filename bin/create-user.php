@@ -35,31 +35,40 @@ if ($password === '' || !hash_equals($password, $confirmation)) {
     exit(1);
 }
 
-$path = dirname(__DIR__) . '/data/users.json';
-$users = is_file($path) ? json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR) : [];
-if (!is_array($users)) {
-    fwrite(STDERR, "data/users.json enthält kein gültiges Benutzer-Array.\n");
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+$path = data_path('users.json');
+$created = json_file_update($path, [], static function (array &$users) use ($username, $password): bool {
+    foreach ($users as $user) {
+        if (($user['username'] ?? '') === $username) {
+            return false;
+        }
+    }
+    $users[] = [
+        'id' => bin2hex(random_bytes(16)),
+        'username' => $username,
+        'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+        'favorites' => [],
+        'home' => null,
+    ];
+
+    return true;
+});
+
+if (!$created) {
+    fwrite(STDERR, "Dieser Benutzer existiert bereits.\n");
     exit(1);
 }
 
-foreach ($users as $user) {
-    if (($user['username'] ?? '') === $username) {
-        fwrite(STDERR, "Dieser Benutzer existiert bereits.\n");
-        exit(1);
+chmod($path, 0600);
+// Als root aufgerufen (z. B. docker compose exec): Datei dem Besitzer des Datenverzeichnisses geben,
+// damit der Webserver sie weiterhin lesen kann.
+if (function_exists('posix_getuid') && posix_getuid() === 0) {
+    $owner = fileowner(dirname($path));
+    $group = filegroup(dirname($path));
+    if ($owner !== false && $owner !== 0) {
+        chown($path, $owner);
+        chgrp($path, (int) $group);
     }
 }
-
-$users[] = [
-    'id' => bin2hex(random_bytes(16)),
-    'username' => $username,
-    'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-    'favorites' => [],
-    'home' => null,
-];
-
-if (!is_dir(dirname($path))) {
-    mkdir(dirname($path), 0700, true);
-}
-file_put_contents($path, json_encode($users, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), LOCK_EX);
-chmod($path, 0600);
 fwrite(STDOUT, "Benutzer '$username' wurde angelegt.\n");

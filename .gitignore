@@ -3,3 +3,12 @@
 /data/users.json
 /data/cache/
 !/data/.gitkeep
+/data/alerts.json
+/data/history/
+/data/push-subscriptions.json
+/data/vapid.json
+/data/telegram-state.json
+/data/worker-state.json
+/data/worker-status.json
+/data/worker.lock
+/.env

@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tankradar · Anmeldung</title>
+    <?= icon_links() ?>
     <link rel="stylesheet" href="assets/app.css">
 </head>
 <body class="auth-page">

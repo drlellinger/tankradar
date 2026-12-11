@@ -2,7 +2,37 @@
 
 Privates, selbst hostbares Tankstellen-Preisportal für PHP 8.5 ohne Datenbank.
 
-## Einrichtung
+## Deployment mit Docker (empfohlen)
+
+Web-App, Hintergrund-Worker und Telegram-Bot laufen aus demselben Image. Alle Daten liegen im Volume `tankradar-data`: Benutzer, Alarme, Preishistorie, VAPID-Schlüssel und Sessions.
+
+```sh
+cp .env.example .env            # Tankerkönig-Key und optional Telegram eintragen
+docker compose up -d --build
+docker compose exec -it web php bin/create-user.php dein-benutzername
+```
+
+Der Container lauscht standardmäßig nur auf `127.0.0.1:8080` (`TANKRADAR_BIND`). Davor gehört ein Reverse-Proxy mit TLS, z. B. Caddy:
+
+```caddyfile
+tankradar.example.org {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Der Proxy muss `X-Forwarded-Proto` setzen. Caddy, Traefik und nginx mit Standardkonfiguration tun das. Nur dann bekommt das Session-Cookie das Secure-Flag. Ohne HTTPS gibt es keine Web-Push-Benachrichtigungen; `http://localhost` funktioniert zum Testen.
+
+Weitere Befehle:
+
+```sh
+docker compose logs -f worker bot                              # Worker- und Bot-Ausgabe
+docker compose exec -u www-data web php bin/worker.php --no-jitter --dry-run
+git pull && docker compose up -d --build                       # Update; Logins und Daten bleiben erhalten
+```
+
+Datensicherung: Es genügt das Volume, z. B. `docker run --rm -v tankradar-data:/data -v "$PWD":/backup alpine tar czf /backup/tankradar-data.tgz -C /data .`
+
+## Einrichtung ohne Docker
 
 1. `config.example.php` nach `config.php` kopieren und den Tankerkönig-API-Key eintragen.
    Diese Datei wird absichtlich nicht von Git erfasst und muss bei jedem neuen Deployment separat auf den Server übertragen werden.
@@ -18,8 +48,94 @@ Privates, selbst hostbares Tankstellen-Preisportal für PHP 8.5 ohne Datenbank.
    [{"id":"user-1","username":"name","password_hash":"HIER_HASH_EINTRAGEN","favorites":[],"home":null}]
    ```
 
-4. `data/` muss für PHP beschreibbar sein. Besser liegt sie außerhalb des öffentlichen Webroots. Die mitgelieferte `.htaccess` sperrt Apache-Zugriffe auf die Dateien zusätzlich ab.
-5. Das Portal per HTTPS betreiben.
+4. `data/` muss für PHP und für den Worker beschreibbar sein. Besser liegt sie außerhalb des öffentlichen Webroots. Die mitgelieferte `.htaccess` sperrt Apache-Zugriffe auf die Dateien zusätzlich ab.
+5. Das Portal per HTTPS betreiben (für Web Push zwingend).
+6. Den Cronjob für den Hintergrund-Worker einrichten (siehe unten).
+
+## Preisüberwachung im Hintergrund
+
+Der Worker `bin/worker.php` beobachtet alle Favoriten und alle Tankstellen mit Preisalarm. Er zeichnet die Preise auf und verschickt Benachrichtigungen. Mit Docker läuft er automatisch im Service `worker` (Intervall `WORKER_INTERVAL_SECONDS`, mindestens 300 Sekunden). Ohne Docker muss er per Cron laufen, und zwar als derselbe Benutzer wie PHP-FPM (z. B. `www-data`), damit beide auf `data/` schreiben können:
+
+```cron
+*/10 * * * * php /var/www/tankradar/bin/worker.php >> /var/log/tankradar-worker.log 2>&1
+```
+
+Der Worker wartet beim Start zufällig bis zu `worker_jitter_seconds` Sekunden, damit Tankerkönig nicht zur vollen Minute abgefragt wird. Er fragt höchstens 10 Tankstellen pro Anfrage über `prices.php` ab. Kürzere Intervalle als 5 Minuten bitte nicht einstellen. Zum Testen:
+
+```sh
+php bin/worker.php --no-jitter --dry-run   # nichts senden oder speichern, nur ausgeben
+php bin/worker.php --no-jitter --verbose
+```
+
+Im Portal zeigt der Dialog „Alarme“, wann der Worker zuletzt gelaufen ist.
+
+### Alarmregeln
+
+In der Detailansicht einer Tankstelle gibt es drei Alarmarten:
+
+- **Preis unter Grenze**: z. B. E10 unter 1,659 €.
+- **7-Tage-Tief erreicht**: Der Preis liegt auf oder unter dem Tiefstpreis der letzten 7 Tage.
+- **Unter 7-Tage-Schnitt**: Der Preis liegt mindestens X ct unter dem zeitgewichteten Durchschnitt der letzten 7 Tage.
+
+Die beiden Regeln mit 7-Tage-Bezug lösen erst aus, wenn mindestens 2 Tage Preisdaten aufgezeichnet sind. Jeder Alarm meldet sich nur einmal. Erneut auslösen kann er erst, wenn der Preis wieder um `alert_rearm_margin` (Standard 2 ct) über die Schwelle gestiegen ist.
+
+Optional gibt es eine **tägliche Zusammenfassung** zur gewünschten Uhrzeit mit den Preisen aller Favoriten und Alarm-Tankstellen.
+
+### Preisverlauf
+
+Die Detailansicht zeigt den Verlauf der letzten 7 Tage für beobachtete Tankstellen. Gespeichert werden nur Preiswechsel, und zwar in `data/history/<id>.jsonl`. Nach `history_retention_days` Tagen werden die Einträge gelöscht.
+
+### Benachrichtigungen
+
+**Telegram**
+
+1. Bei [@BotFather](https://t.me/BotFather) einen Bot anlegen und das Token in `.env` eintragen (`TELEGRAM_BOT_TOKEN`). Ohne Docker gehört es als `telegram_bot_token` in `config.php`.
+2. Der Bot-Dienst beantwortet Nachrichten per Long Polling. Mit Docker läuft er automatisch als Service `bot`. Ohne Docker muss `php bin/telegram-bot.php` dauerhaft laufen, z. B. als systemd-Dienst:
+
+   ```ini
+   # /etc/systemd/system/tankradar-bot.service
+   [Unit]
+   Description=Tankradar Telegram-Bot
+   After=network-online.target
+   Wants=network-online.target
+
+   [Service]
+   User=www-data
+   Group=www-data
+   ExecStart=/usr/bin/php /var/www/tankradar/bin/telegram-bot.php
+   Restart=always
+   RestartSec=10
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   Aktivieren mit `sudo systemctl daemon-reload && sudo systemctl enable --now tankradar-bot`, Ausgabe mit `journalctl -u tankradar-bot -f`.
+
+3. Verbinden: `/start` an den Bot schicken. Er antwortet mit einem Code (`ABCD-EFGH`, 15 Minuten gültig), den du im Portal unter „Alarme → Telegram“ eingibst. `/stop` im Chat trennt die Verbindung wieder.
+
+Für den Bot darf kein Webhook gesetzt sein, und pro Token darf nur ein Bot-Prozess laufen. Ein zweiter, z. B. eine weitere Installation mit demselben Token, führt zu Konflikten.
+
+**Web Push**
+
+Web Push funktioniert ohne zusätzliche Bibliotheken, setzt aber HTTPS und die PHP-Erweiterung `openssl` voraus. Das VAPID-Schlüsselpaar wird beim ersten Aufruf automatisch in `data/vapid.json` erzeugt (Docker: im Volume). Geht diese Datei verloren, muss Push auf allen Geräten neu aktiviert werden. In `config.php` sollte `push_subject` eine echte Kontaktadresse sein. Unter iOS und iPadOS funktioniert Push nur, wenn Tankradar über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet wird.
+
+## Icons
+
+Favicon und Apple-Touch-Icon lassen sich in `config.php` ändern (`favicon`, `apple_touch_icon`). Mit Docker geht das über `FAVICON` und `APPLE_TOUCH_ICON` in `.env`. Erlaubt sind Pfade relativ zum Webroot oder absolute URLs; PNG, SVG, ICO und WebP werden erkannt. Das Apple-Touch-Icon sollte 180 × 180 px groß sein und keine Transparenz haben.
+
+Unter Docker müssen eigene Dateien in den Container gemountet werden, z. B. in `compose.override.yaml`:
+
+```yaml
+services:
+  web:
+    volumes:
+      - ./branding:/var/www/html/branding:ro
+```
+
+Dazu in `.env`: `FAVICON=branding/favicon.png` und `APPLE_TOUCH_ICON=branding/apple-touch-icon.png`.
+
+Das Icon der installierten Web-App und der Push-Benachrichtigungen kommt aus `manifest.webmanifest` bzw. `assets/icon-192.png` und `assets/icon-512.png`. Diese Dateien bei Bedarf direkt ersetzen.
 
 ## Karten
 

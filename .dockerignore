@@ -1,0 +1,9 @@
+.git
+.gitignore
+.dockerignore
+.env
+.env.*
+config.php
+data
+docs
+*.md

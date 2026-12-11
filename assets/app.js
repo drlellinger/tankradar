@@ -17,6 +17,10 @@ const weekdayLabels = {
     mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag',
 };
 
+function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
+}
+
 function setStatus(message, error = false) {
     statusElement.textContent = message;
     statusElement.classList.toggle('is-error', error);
@@ -33,7 +37,7 @@ const fuelTypes = [
     { keys: ['diesel'], label: 'Diesel', className: 'fuel-diesel', divisor: 1 },
     { keys: ['lpg', 'lpg_price', 'lpgAvailable'], label: 'LPG', className: 'fuel-other', divisor: 10 },
     { keys: ['cng', 'cng_kg', 'cng_price', 'cngAvailable'], label: 'CNG', className: 'fuel-other', divisor: 10 },
-    { keys: ['lng', 'lng_kg', 'lng_price', 'lngAvailable'], label: 'LNG', className: 'fuel-other', divisor: 10 },
+    { keys: ['lng_kg', 'lng_price', 'lngAvailable'], label: 'LNG', className: 'fuel-other', divisor: 10 },
     { keys: ['hydrogen', 'hydrogen_price'], label: 'Wasserstoff', className: 'fuel-other', divisor: 1 },
 ];
 
@@ -127,9 +131,14 @@ async function showStationDetails(station) {
         if (!response.ok || !result.ok) throw new Error(result.error || result.message || 'Details konnten nicht geladen werden.');
         const details = { ...station, ...(result.station || result) };
         const openingTimes = details.openingTimes || details.openingHours || details.opening_hours || result.openingTimes || result.openingHours || result.opening_hours;
-        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${details.name || station.name}</h2><p class="muted">${details.street || station.street} ${details.houseNumber || station.houseNumber}, ${details.postCode || station.postCode} ${details.place || station.place}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div><h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
+        const address = `${details.street || station.street || ''} ${details.houseNumber || station.houseNumber || ''}, ${details.postCode || station.postCode || ''} ${details.place || station.place || ''}`;
+        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${escapeHtml(details.name || station.name)}</h2><p class="muted">${escapeHtml(address)}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div>`
+            + '<h3>Preisverlauf · 7 Tage</h3><div class="history-chart" data-history><p class="muted">Verlauf wird geladen …</p></div>'
+            + '<h3>Preisalarm</h3><div data-station-alerts></div>'
+            + `<h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
+        loadStationWatch(details);
     } catch (error) {
-        stationDetails.innerHTML = `<p class="error">${error.message}</p>`;
+        stationDetails.innerHTML = `<p class="error">${escapeHtml(error.message)}</p>`;
     }
 }
 
@@ -154,14 +163,14 @@ function renderStations(stations) {
     stations.forEach((station) => {
         const marker = L.marker([station.lat, station.lng]).addTo(map);
         const openLabel = station.isOpen === false ? 'Geschlossen' : 'Geöffnet';
-        marker.bindPopup(`<strong>${station.name}</strong><br>${openLabel}<br>${fuelPopup(station)}`);
+        marker.bindPopup(`<strong>${escapeHtml(station.name)}</strong><br>${openLabel}<br>${fuelPopup(station)}`);
         marker.on('click', () => showStationDetails(station));
         activeMarkers.push(marker);
 
         const item = document.createElement('article');
         item.className = 'station-item';
         const favorite = config.favorites.includes(station.id);
-        item.innerHTML = `<div><h2>${station.name}</h2><p>${station.street} ${station.houseNumber}, ${station.postCode} ${station.place}</p><div class="fuel-bubbles">${fuelBubbles(station)}</div><p class="station-meta">${station.dist ? `${Number(station.dist).toFixed(1)} km · ` : ''}${openLabel}</p></div><button class="favorite-button${favorite ? ' is-favorite' : ''}" aria-label="Favorit umschalten" title="Favorit umschalten">${favorite ? '★' : '☆'}</button>`;
+        item.innerHTML = `<div><h2>${escapeHtml(station.name)}</h2><p>${escapeHtml(`${station.street} ${station.houseNumber || ''}, ${station.postCode} ${station.place}`)}</p><div class="fuel-bubbles">${fuelBubbles(station)}</div><p class="station-meta">${station.dist ? `${Number(station.dist).toFixed(1)} km · ` : ''}${openLabel}</p></div><button class="favorite-button${favorite ? ' is-favorite' : ''}" aria-label="Favorit umschalten" title="Favorit umschalten">${favorite ? '★' : '☆'}</button>`;
         item.querySelector('.favorite-button').addEventListener('click', async () => {
             const body = new URLSearchParams({ station_id: station.id });
             const response = await fetch('api.php?action=favorites', { method: 'POST', body });
@@ -214,3 +223,439 @@ document.querySelector('#locate-button').addEventListener('click', () => navigat
 saveHomeButton.addEventListener('click', async () => { const body = new URLSearchParams(activeLocation); const response = await fetch('api.php?action=profile', { method: 'POST', body }); if ((await response.json()).ok) { config.home = activeLocation; saveHomeButton.disabled = true; setStatus('Wohnort gespeichert.'); } });
 document.querySelector('#close-dialog').addEventListener('click', () => stationDialog.close());
 if (activeLocation) search();
+
+/* ---------- Gemeinsame Helfer für Alarme & Benachrichtigungen ---------- */
+
+const fuelNames = { e5: 'Super E5', e10: 'Super E10', diesel: 'Diesel' };
+const chartFuels = [
+    { key: 'e5', label: 'E5', className: 'series-e5' },
+    { key: 'e10', label: 'E10', className: 'series-e10' },
+    { key: 'diesel', label: 'Diesel', className: 'series-diesel' },
+];
+const alertsDialog = document.querySelector('#alerts-dialog');
+const alertsStatus = document.querySelector('#alerts-status');
+let currentSettings = null;
+
+async function api(action, { method = 'GET', params = {}, form = null, json = null } = {}) {
+    const query = new URLSearchParams({ action, ...params });
+    const options = { method };
+    if (form) options.body = new URLSearchParams(form);
+    if (json) {
+        options.body = JSON.stringify(json);
+        options.headers = { 'Content-Type': 'application/json' };
+    }
+    const response = await fetch(`api.php?${query}`, options);
+    let result;
+    try {
+        result = await response.json();
+    } catch {
+        throw new Error(`Server liefert keine gültige JSON-Antwort (HTTP ${response.status}).`);
+    }
+    if (!response.ok || !result.ok) throw new Error(result.error || result.message || `Serverfehler (HTTP ${response.status}).`);
+    return result;
+}
+
+function formatEuro(price) {
+    return `${Number(price).toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`;
+}
+
+function formatDateTime(timestamp) {
+    return new Date(timestamp * 1000).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+
+function relativeTime(timestamp, now = Date.now() / 1000) {
+    const minutes = Math.round((now - timestamp) / 60);
+    if (minutes < 1) return 'gerade eben';
+    if (minutes < 60) return `vor ${minutes} min`;
+    const hours = Math.round(minutes / 60);
+    return hours < 48 ? `vor ${hours} h` : `vor ${Math.round(hours / 24)} Tagen`;
+}
+
+/* ---------- Preisverlauf (SVG-Stufendiagramm) ---------- */
+
+function priceAt(entries, fuel, time) {
+    let price = null;
+    for (const entry of entries) {
+        if (entry.t > time) break;
+        price = entry[fuel];
+    }
+    return price;
+}
+
+function niceStep(range) {
+    return [0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find((step) => range / step <= 5) || 1;
+}
+
+function renderHistoryChart(container, history) {
+    const { since, now, entries, stats, watched } = history;
+    const fuels = chartFuels.filter((fuel) => entries.some((entry) => entry[fuel.key] !== null));
+    if (!entries.length || !fuels.length) {
+        container.innerHTML = `<p class="muted">${watched
+            ? 'Noch keine Daten. Der Hintergrund-Worker zeichnet die Preise ab jetzt auf.'
+            : 'Der Verlauf wird aufgezeichnet, sobald diese Tankstelle ein Favorit ist oder einen Alarm hat.'}</p>`;
+        return;
+    }
+
+    const width = 440;
+    const height = 200;
+    const margin = { top: 10, right: 50, bottom: 24, left: 44 };
+    const plotWidth = width - margin.left - margin.right;
+    const plotHeight = height - margin.top - margin.bottom;
+    const prices = entries.flatMap((entry) => fuels.map((fuel) => entry[fuel.key])).filter((price) => price !== null);
+    const step = niceStep(Math.max(Math.max(...prices) - Math.min(...prices), 0.02));
+    const yMin = Math.floor((Math.min(...prices) - step / 4) / step) * step;
+    const yMax = Math.ceil((Math.max(...prices) + step / 4) / step) * step;
+    const x = (time) => margin.left + ((Math.max(time, since) - since) / (now - since)) * plotWidth;
+    const y = (price) => margin.top + (1 - (price - yMin) / (yMax - yMin)) * plotHeight;
+
+    let grid = '';
+    for (let value = yMin; value <= yMax + 1e-9; value += step) {
+        grid += `<line class="chart-grid" x1="${margin.left}" x2="${width - margin.right}" y1="${y(value)}" y2="${y(value)}"/>`
+            + `<text class="chart-axis" x="${margin.left - 6}" y="${y(value) + 4}" text-anchor="end">${value.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</text>`;
+    }
+    const midnight = new Date(since * 1000);
+    midnight.setHours(24, 0, 0, 0);
+    for (let day = midnight; day.getTime() / 1000 < now; day = new Date(day.getTime() + 86400000)) {
+        const dayX = x(day.getTime() / 1000);
+        grid += `<line class="chart-tick" x1="${dayX}" x2="${dayX}" y1="${height - margin.bottom}" y2="${height - margin.bottom + 4}"/>`;
+        const labelX = x(day.getTime() / 1000 + 43200);
+        if (labelX < width - margin.right) {
+            grid += `<text class="chart-axis" x="${labelX}" y="${height - 6}" text-anchor="middle">${day.toLocaleDateString('de-DE', { weekday: 'short' })}</text>`;
+        }
+    }
+    grid += `<line class="chart-baseline" x1="${margin.left}" x2="${width - margin.right}" y1="${height - margin.bottom}" y2="${height - margin.bottom}"/>`;
+
+    const endLabels = [];
+    const lines = fuels.map((fuel) => {
+        let path = '';
+        let previousY = null;
+        entries.forEach((entry, index) => {
+            const price = entry[fuel.key];
+            const startX = x(entry.t);
+            const endX = x(entries[index + 1]?.t ?? now);
+            if (price === null) {
+                previousY = null;
+                return;
+            }
+            path += previousY === null ? `M${startX},${y(price)}` : `V${y(price)}`;
+            path += `H${endX}`;
+            previousY = y(price);
+        });
+        const last = priceAt(entries, fuel.key, now);
+        if (last !== null) endLabels.push({ fuel, price: last, y: y(last) });
+        return `<path class="chart-line ${fuel.className}" d="${path}"/>`;
+    }).join('');
+
+    // Endbeschriftungen: Überlappungen durch Mindestabstand vermeiden.
+    endLabels.sort((first, second) => first.y - second.y);
+    endLabels.forEach((label, index) => {
+        if (index > 0) label.y = Math.max(label.y, endLabels[index - 1].y + 13);
+    });
+    const labels = endLabels.map((label) => `<text class="chart-end-label" x="${width - margin.right + 6}" y="${label.y + 4}">${label.price.toLocaleString('de-DE', { minimumFractionDigits: 3 })}</text>`).join('');
+
+    const summary = fuels.map((fuel) => stats[fuel.key] ? `${fuel.label} zwischen ${formatEuro(stats[fuel.key].min)} und ${formatEuro(stats[fuel.key].max)}` : '').filter(Boolean).join(', ');
+    container.innerHTML = `<div class="chart-legend">${fuels.map((fuel) => `<span><i class="legend-swatch ${fuel.className}"></i>${fuel.label}</span>`).join('')}</div>`
+        + `<div class="chart-frame"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Preisverlauf der letzten 7 Tage: ${escapeHtml(summary)}">${grid}${lines}${labels}`
+        + `<g class="chart-hover" hidden><line class="chart-crosshair" y1="${margin.top}" y2="${height - margin.bottom}"/>${fuels.map((fuel) => `<circle class="chart-dot ${fuel.className}" r="4"/>`).join('')}</g>`
+        + `<rect class="chart-hit" x="${margin.left}" y="${margin.top}" width="${plotWidth}" height="${plotHeight}"/></svg><div class="chart-tooltip" hidden></div></div>`
+        + `<details class="chart-table"><summary>Werte als Tabelle</summary><table><thead><tr><th>Kraftstoff</th><th>Aktuell</th><th>Tief</th><th>Ø</th><th>Hoch</th></tr></thead><tbody>${fuels.map((fuel) => {
+            const fuelStats = stats[fuel.key];
+            const current = priceAt(entries, fuel.key, now);
+            return `<tr><th>${fuel.label}</th><td>${current === null ? '–' : formatEuro(current)}</td><td>${fuelStats ? formatEuro(fuelStats.min) : '–'}</td><td>${fuelStats ? formatEuro(fuelStats.avg) : '–'}</td><td>${fuelStats ? formatEuro(fuelStats.max) : '–'}</td></tr>`;
+        }).join('')}</tbody></table></details>`;
+
+    const svg = container.querySelector('svg');
+    const hover = svg.querySelector('.chart-hover');
+    const crosshair = svg.querySelector('.chart-crosshair');
+    const dots = [...svg.querySelectorAll('.chart-dot')];
+    const tooltip = container.querySelector('.chart-tooltip');
+    const hit = svg.querySelector('.chart-hit');
+    const hide = () => { hover.toggleAttribute('hidden', true); tooltip.hidden = true; };
+    hit.addEventListener('pointermove', (event) => {
+        const point = svg.createSVGPoint();
+        point.x = event.clientX;
+        point.y = event.clientY;
+        const local = point.matrixTransform(svg.getScreenCTM().inverse());
+        const time = since + ((Math.min(Math.max(local.x, margin.left), width - margin.right) - margin.left) / plotWidth) * (now - since);
+        const hoverX = x(time);
+        crosshair.setAttribute('x1', hoverX);
+        crosshair.setAttribute('x2', hoverX);
+        const rows = fuels.map((fuel, index) => {
+            const price = priceAt(entries, fuel.key, time);
+            dots[index].style.display = price === null ? 'none' : '';
+            if (price !== null) {
+                dots[index].setAttribute('cx', hoverX);
+                dots[index].setAttribute('cy', y(price));
+            }
+            return `<div><i class="legend-swatch ${fuel.className}"></i>${fuel.label}<strong>${price === null ? '–' : formatEuro(price)}</strong></div>`;
+        }).join('');
+        hover.toggleAttribute('hidden', false);
+        tooltip.innerHTML = `<p>${formatDateTime(time)}</p>${rows}`;
+        tooltip.hidden = false;
+        const frame = container.querySelector('.chart-frame').getBoundingClientRect();
+        const left = event.clientX - frame.left;
+        tooltip.style.left = `${Math.min(Math.max(left + 12, 0), frame.width - tooltip.offsetWidth)}px`;
+        tooltip.style.top = '0px';
+        if (left + 12 + tooltip.offsetWidth > frame.width) tooltip.style.left = `${Math.max(left - 12 - tooltip.offsetWidth, 0)}px`;
+    });
+    hit.addEventListener('pointerleave', hide);
+}
+
+/* ---------- Alarme in der Detailansicht ---------- */
+
+async function loadStationWatch(station) {
+    const chartContainer = stationDetails.querySelector('[data-history]');
+    const alertsContainer = stationDetails.querySelector('[data-station-alerts]');
+    const [historyResult, alertsResult] = await Promise.allSettled([
+        api('history', { params: { id: station.id } }),
+        api('alerts'),
+    ]);
+    if (!chartContainer.isConnected) return;
+    if (historyResult.status === 'fulfilled') {
+        renderHistoryChart(chartContainer, historyResult.value);
+    } else {
+        chartContainer.innerHTML = `<p class="error">${escapeHtml(historyResult.reason.message)}</p>`;
+    }
+    const stationAlerts = alertsResult.status === 'fulfilled' ? alertsResult.value.alerts.filter((alert) => alert.station_id === station.id) : [];
+    renderStationAlerts(alertsContainer, station, stationAlerts);
+}
+
+function renderStationAlerts(container, station, stationAlerts) {
+    const offered = Object.keys(fuelNames).filter((fuel) => station[fuel] !== null && station[fuel] !== undefined && station[fuel] !== false);
+    const fuels = offered.length ? offered : Object.keys(fuelNames);
+    const suggestion = (fuel) => (Number(station[fuel]) > 0 ? Math.floor((Number(station[fuel]) - 0.03) * 100) / 100 + 0.009 : 1.699).toFixed(3);
+
+    container.innerHTML = `${stationAlerts.length ? `<ul class="alert-chips">${stationAlerts.map((alert) => `<li>${escapeHtml(alert.description)}${alert.enabled ? '' : ' · pausiert'}<button type="button" class="chip-remove" data-delete="${escapeHtml(alert.id)}" aria-label="Alarm löschen">×</button></li>`).join('')}</ul>` : ''}
+        <form class="alert-form">
+            <label>Kraftstoff<select name="fuel">${fuels.map((fuel) => `<option value="${fuel}">${fuelNames[fuel]}</option>`).join('')}</select></label>
+            <label>Regel<select name="type"><option value="below">Preis unter Grenze</option><option value="week_low">7-Tage-Tief erreicht</option><option value="under_avg">Unter 7-Tage-Schnitt</option></select></label>
+            <label data-for="below">Grenze in €<input name="threshold" type="number" inputmode="decimal" step="0.001" min="0.5" max="5" value="${suggestion(fuels[0])}"></label>
+            <label data-for="under_avg" hidden>Abstand in ct<input name="offset_cents" type="number" inputmode="decimal" step="0.1" min="0.1" max="50" value="3"></label>
+            <button class="primary-button" type="submit">Alarm anlegen</button>
+        </form>
+        <p class="muted hint" data-hint hidden>Regeln mit 7-Tage-Bezug brauchen mindestens 2 Tage aufgezeichnete Preise, bevor sie auslösen können.</p>
+        <p class="status" data-form-status role="status"></p>`;
+
+    const form = container.querySelector('form');
+    const formStatus = container.querySelector('[data-form-status]');
+    const syncFields = () => {
+        container.querySelectorAll('[data-for]').forEach((field) => { field.hidden = field.dataset.for !== form.type.value; });
+        container.querySelector('[data-hint]').hidden = form.type.value === 'below';
+    };
+    form.type.addEventListener('change', syncFields);
+    form.fuel.addEventListener('change', () => { form.threshold.value = suggestion(form.fuel.value); });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = new FormData(form);
+        data.set('station_id', station.id);
+        try {
+            const result = await api('alerts-create', { method: 'POST', form: data });
+            refreshAlertCount();
+            await loadStationWatch(station);
+            const notice = container.querySelector('[data-form-status]');
+            notice.textContent = result.has_channel ? 'Alarm angelegt.' : 'Alarm angelegt. Richte unter „Alarme“ noch Telegram oder Push ein, damit du benachrichtigt wirst.';
+        } catch (error) {
+            formStatus.textContent = error.message;
+            formStatus.classList.add('is-error');
+        }
+    });
+    container.querySelectorAll('[data-delete]').forEach((button) => button.addEventListener('click', async () => {
+        await api('alerts-delete', { method: 'POST', form: { id: button.dataset.delete } });
+        refreshAlertCount();
+        loadStationWatch(station);
+    }));
+    syncFields();
+}
+
+/* ---------- Dialog „Alarme & Benachrichtigungen“ ---------- */
+
+function setAlertsStatus(message, error = false) {
+    alertsStatus.textContent = message;
+    alertsStatus.classList.toggle('is-error', error);
+}
+
+async function refreshAlertCount() {
+    try {
+        const { alerts } = await api('alerts');
+        const active = alerts.filter((alert) => alert.enabled).length;
+        const badge = document.querySelector('#alerts-count');
+        badge.textContent = active;
+        badge.hidden = active === 0;
+        return alerts;
+    } catch {
+        return [];
+    }
+}
+
+function renderAlertsList(alerts) {
+    const list = document.querySelector('#alerts-list');
+    if (!alerts.length) {
+        list.innerHTML = '<p class="muted">Noch keine Alarme.</p>';
+        return;
+    }
+    list.innerHTML = alerts.map((alert) => {
+        let state = 'Wartet auf Preisdaten';
+        if (!alert.enabled) state = 'Pausiert';
+        else if (!alert.armed && alert.last_triggered_at) state = `Ausgelöst ${relativeTime(alert.last_triggered_at)}, wieder aktiv bei steigendem Preis`;
+        else if (alert.last_price !== null && alert.last_target !== null) state = `Aktiv · aktuell ${formatEuro(alert.last_price)}, Schwelle ${formatEuro(alert.last_target)}`;
+        else if (alert.last_price !== null) state = `Aktiv · aktuell ${formatEuro(alert.last_price)}, sammelt noch Verlaufsdaten`;
+        return `<article class="alert-row${alert.enabled ? '' : ' is-paused'}"><div><strong>${escapeHtml(alert.description)}</strong><p>${escapeHtml(alert.station_label)}</p><p class="muted">${escapeHtml(state)}</p></div>`
+            + `<div class="alert-actions"><button type="button" class="quiet-button" data-toggle="${escapeHtml(alert.id)}" data-enabled="${alert.enabled ? '0' : '1'}">${alert.enabled ? 'Pausieren' : 'Aktivieren'}</button>`
+            + `<button type="button" class="quiet-button danger" data-remove="${escapeHtml(alert.id)}">Löschen</button></div></article>`;
+    }).join('');
+    list.querySelectorAll('[data-toggle]').forEach((button) => button.addEventListener('click', async () => {
+        await api('alerts-update', { method: 'POST', form: { id: button.dataset.toggle, enabled: button.dataset.enabled } });
+        renderAlertsList(await refreshAlertCount());
+    }));
+    list.querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', async () => {
+        await api('alerts-delete', { method: 'POST', form: { id: button.dataset.remove } });
+        renderAlertsList(await refreshAlertCount());
+    }));
+}
+
+function renderWorkerStatus(settings) {
+    const element = document.querySelector('#worker-status');
+    const worker = settings.worker;
+    element.classList.remove('is-error');
+    if (!worker || !worker.last_run_at) {
+        element.textContent = 'Der Hintergrund-Worker ist noch nie gelaufen. Richte den Cronjob ein (siehe README).';
+        element.classList.add('is-error');
+        return;
+    }
+    const stale = settings.now - worker.last_run_at > 30 * 60;
+    element.textContent = `Worker zuletzt ${relativeTime(worker.last_run_at, settings.now)} · ${worker.stations} Tankstellen beobachtet${worker.errors.length ? ` · Fehler: ${worker.errors.join('; ')}` : ''}${stale ? ' · Läuft der Cronjob noch?' : ''}`;
+    element.classList.toggle('is-error', stale || worker.errors.length > 0);
+}
+
+function renderTelegram(settings) {
+    const state = document.querySelector('#telegram-state');
+    const actions = document.querySelector('#telegram-actions');
+    const telegram = settings.telegram;
+    actions.replaceChildren();
+    if (!telegram.configured) {
+        state.textContent = 'Auf diesem Server nicht eingerichtet (Bot-Token in der Konfiguration fehlt).';
+        return;
+    }
+    if (telegram.linked) {
+        state.textContent = 'Verbunden';
+        actions.innerHTML = '<button type="button" class="quiet-button" data-action="unlink">Trennen</button>';
+        actions.querySelector('[data-action="unlink"]').addEventListener('click', async () => applySettings(await api('telegram-unlink', { method: 'POST' })));
+        return;
+    }
+
+    const bot = telegram.bot_username ? `<a href="https://t.me/${encodeURIComponent(telegram.bot_username)}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'den Tankradar-Bot';
+    state.innerHTML = `Schicke <code>/start</code> an ${bot} und gib den Code hier ein.`
+        + (telegram.bot_running ? '' : '<br><span class="is-error">Der Bot-Dienst antwortet gerade nicht. Läuft bin/telegram-bot.php?</span>');
+    actions.innerHTML = '<form class="telegram-code-form"><input name="code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Telegram-Code" required><button type="submit" class="secondary-button">Verbinden</button></form>';
+    actions.querySelector('form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        try {
+            applySettings(await api('telegram-link', { method: 'POST', form: new FormData(event.target) }));
+            setAlertsStatus('Telegram ist verbunden.');
+        } catch (error) {
+            setAlertsStatus(error.message, true);
+        }
+    });
+}
+
+function pushSupported() {
+    return window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+}
+
+function urlBase64ToUint8Array(base64) {
+    const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(padded), (character) => character.charCodeAt(0));
+}
+
+async function renderPush(settings) {
+    const state = document.querySelector('#push-state');
+    const actions = document.querySelector('#push-actions');
+    actions.replaceChildren();
+    if (!pushSupported()) {
+        const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+        state.textContent = !window.isSecureContext
+            ? 'Benötigt HTTPS.'
+            : ios ? 'Auf iPhone/iPad: Tankradar zuerst über „Teilen → Zum Home-Bildschirm“ installieren und von dort öffnen.' : 'Dieser Browser unterstützt keine Push-Nachrichten.';
+        return;
+    }
+    if (!settings.push.public_key) {
+        state.textContent = 'Server konnte keine VAPID-Schlüssel erzeugen (OpenSSL prüfen).';
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        state.textContent = 'Benachrichtigungen sind für diese Seite im Browser blockiert.';
+        return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    const active = subscription && settings.push.endpoints.includes(subscription.endpoint);
+    const others = settings.push.endpoints.length - (active ? 1 : 0);
+    state.textContent = (active ? 'Aktiv' : 'Nicht aktiv') + (others > 0 ? ` · ${others} weitere${others === 1 ? 's' : ''} Gerät${others === 1 ? '' : 'e'}` : '');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = active ? 'quiet-button' : 'secondary-button';
+    button.textContent = active ? 'Deaktivieren' : 'Aktivieren';
+    button.addEventListener('click', async () => {
+        try {
+            if (active) {
+                await subscription.unsubscribe();
+                applySettings(await api('push-unsubscribe', { method: 'POST', form: { endpoint: subscription.endpoint } }));
+                return;
+            }
+            if (await Notification.requestPermission() !== 'granted') throw new Error('Benachrichtigungen wurden nicht erlaubt.');
+            if (subscription) await subscription.unsubscribe();
+            const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(settings.push.public_key) });
+            applySettings(await api('push-subscribe', { method: 'POST', json: created.toJSON() }));
+            setAlertsStatus('Push-Benachrichtigungen sind auf diesem Gerät aktiv.');
+        } catch (error) {
+            setAlertsStatus(error.message, true);
+        }
+    });
+    actions.append(button);
+}
+
+function applySettings(settings) {
+    currentSettings = settings;
+    renderWorkerStatus(settings);
+    renderTelegram(settings);
+    renderPush(settings);
+    document.querySelector('#summary-time').value = settings.summary_time || '';
+    document.querySelector('#summary-fuel').value = settings.summary_fuel || '';
+}
+
+async function openAlertsDialog() {
+    setAlertsStatus('');
+    alertsDialog.showModal();
+    try {
+        const [settings, alerts] = await Promise.all([api('settings'), refreshAlertCount()]);
+        applySettings(settings);
+        renderAlertsList(alerts);
+    } catch (error) {
+        setAlertsStatus(error.message, true);
+    }
+}
+
+document.querySelector('#alerts-button').addEventListener('click', openAlertsDialog);
+alertsDialog.querySelector('[data-close]').addEventListener('click', () => alertsDialog.close());
+document.querySelector('#test-notification').addEventListener('click', async () => {
+    try {
+        const result = await api('notify-test', { method: 'POST' });
+        setAlertsStatus(`Testnachricht an ${result.sent} Kanal/Kanäle gesendet.${result.errors.length ? ` Fehler: ${result.errors.join('; ')}` : ''}`, result.errors.length > 0);
+    } catch (error) {
+        setAlertsStatus(error.message, true);
+    }
+});
+document.querySelector('#summary-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    try {
+        applySettings(await api('settings', { method: 'POST', form: new FormData(event.target) }));
+        setAlertsStatus(currentSettings.summary_time ? `Zusammenfassung täglich um ${currentSettings.summary_time} Uhr.` : 'Tägliche Zusammenfassung ist aus.');
+    } catch (error) {
+        setAlertsStatus(error.message, true);
+    }
+});
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+refreshAlertCount();

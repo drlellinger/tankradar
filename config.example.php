@@ -8,4 +8,20 @@ return [
     'overpass_url' => 'https://overpass-api.de/api/interpreter',
     'cache_ttl_seconds' => 300,
     'session_name' => 'tankradar_session',
+
+    // Icons: Pfad relativ zum Webroot oder absolute URL (PNG, SVG, ICO oder WebP).
+    'favicon' => 'assets/icon-32.png',
+    'apple_touch_icon' => 'assets/icon-180.png',   // 180 × 180 px, ohne Transparenz
+    'timezone' => 'Europe/Berlin',
+
+    // Hintergrund-Worker (bin/worker.php)
+    'worker_jitter_seconds' => 90,      // zufällige Startverzögerung, damit nicht zur vollen Minute abgefragt wird
+    'alert_rearm_margin' => 0.02,       // Alarm wird erst wieder scharf, wenn der Preis 2 ct über der Schwelle liegt
+    'history_retention_days' => 30,
+
+    // Telegram: Bot bei @BotFather anlegen und Token eintragen; bin/telegram-bot.php muss dauerhaft laufen.
+    'telegram_bot_token' => '',
+
+    // Web Push: Kontaktadresse für die Push-Dienste (Pflichtangabe nach RFC 8292).
+    'push_subject' => 'mailto:admin@example.org',
 ];

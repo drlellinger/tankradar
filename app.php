@@ -12,12 +12,16 @@ $user = current_user();
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tankradar</title>
+    <meta name="theme-color" content="#087f8c">
+    <link rel="manifest" href="manifest.webmanifest">
+    <?= icon_links() ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="assets/app.css">
 </head>
 <body>
     <header class="topbar">
         <a class="brand" href="app.php">Tankradar</a>
+        <button id="alerts-button" class="quiet-button alerts-button" type="button">Alarme<span id="alerts-count" class="count-badge" hidden></span></button>
         <span class="user-label"><?= htmlspecialchars((string) ($user['username'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
         <a class="quiet-button" href="logout.php">Abmelden</a>
     </header>
@@ -41,6 +45,36 @@ $user = current_user();
     <dialog id="station-dialog" class="station-dialog">
         <button id="close-dialog" class="dialog-close" type="button" aria-label="Details schließen">×</button>
         <div id="station-details" aria-live="polite"></div>
+    </dialog>
+    <dialog id="alerts-dialog" class="station-dialog alerts-dialog" aria-labelledby="alerts-title">
+        <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
+        <p class="eyebrow">Hintergrundüberwachung</p>
+        <h2 id="alerts-title">Alarme &amp; Benachrichtigungen</h2>
+        <p id="worker-status" class="worker-status muted"></p>
+
+        <h3>Meine Alarme</h3>
+        <div id="alerts-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
+        <p class="muted hint">Neue Alarme legst du in der Detailansicht einer Tankstelle an.</p>
+
+        <h3>Benachrichtigungen</h3>
+        <div class="channel-row">
+            <div><strong>Telegram</strong><p id="telegram-state" class="muted">–</p></div>
+            <div class="channel-actions" id="telegram-actions"></div>
+        </div>
+        <div class="channel-row">
+            <div><strong>Push auf diesem Gerät</strong><p id="push-state" class="muted">–</p></div>
+            <div class="channel-actions" id="push-actions"></div>
+        </div>
+        <button id="test-notification" class="secondary-button" type="button">Testnachricht senden</button>
+
+        <h3>Tägliche Zusammenfassung</h3>
+        <form id="summary-form" class="summary-form">
+            <label>Uhrzeit<input type="time" name="summary_time" id="summary-time"></label>
+            <label>Kraftstoff<select name="summary_fuel" id="summary-fuel"><option value="">Alle</option><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select></label>
+            <button class="secondary-button" type="submit">Speichern</button>
+        </form>
+        <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung.</p>
+        <p id="alerts-status" class="status" role="status"></p>
     </dialog>
     <script>window.TANKRADAR_CONFIG = <?= json_encode(['tileUrl' => $config['tile_url'], 'tileAttribution' => $config['tile_attribution'], 'favorites' => $user['favorites'] ?? [], 'home' => $user['home'] ?? null], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

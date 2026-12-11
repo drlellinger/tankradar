@@ -12,13 +12,24 @@ if (!is_array($config) || empty($config['session_name'])) {
     throw new RuntimeException('Tankradar-Konfiguration ist ungültig: config.php muss ein gültiges Konfigurationsarray mit session_name zurückgeben.');
 }
 
-session_name($config['session_name']);
-session_set_cookie_params([
-    'httponly' => true,
-    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
-    'samesite' => 'Lax',
-]);
-session_start();
+date_default_timezone_set((string) ($config['timezone'] ?? 'Europe/Berlin'));
+
+if (PHP_SAPI !== 'cli') {
+    session_name($config['session_name']);
+    session_set_cookie_params([
+        'httponly' => true,
+        'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+function config_value(string $key, mixed $default = null): mixed
+{
+    $value = $GLOBALS['config'][$key] ?? null;
+
+    return $value === null || $value === '' ? $default : $value;
+}
 
 function json_file_read(string $path, mixed $fallback): mixed
 {
@@ -26,13 +37,38 @@ function json_file_read(string $path, mixed $fallback): mixed
         return $fallback;
     }
 
-    $contents = file_get_contents($path);
+    $handle = fopen($path, 'r');
+    if ($handle === false) {
+        return $fallback;
+    }
+
+    try {
+        flock($handle, LOCK_SH);
+        $contents = stream_get_contents($handle);
+        flock($handle, LOCK_UN);
+    } finally {
+        fclose($handle);
+    }
+
     $decoded = json_decode($contents ?: '', true);
 
     return is_array($decoded) ? $decoded : $fallback;
 }
 
 function json_file_write(string $path, mixed $value): void
+{
+    json_file_update($path, [], static function (array &$data) use ($value): void {
+        $data = $value;
+    });
+}
+
+/**
+ * Liest, verändert und schreibt eine JSON-Datei unter exklusiver Sperre, damit
+ * Web-App und Worker sich nicht gegenseitig Änderungen überschreiben.
+ *
+ * @param callable(array &$data): mixed $mutator
+ */
+function json_file_update(string $path, array $fallback, callable $mutator): mixed
 {
     $directory = dirname($path);
     if (!is_dir($directory)) {
@@ -46,19 +82,24 @@ function json_file_write(string $path, mixed $value): void
 
     try {
         flock($handle, LOCK_EX);
+        $decoded = json_decode(stream_get_contents($handle) ?: '', true);
+        $data = is_array($decoded) ? $decoded : $fallback;
+        $result = $mutator($data);
         ftruncate($handle, 0);
         rewind($handle);
-        fwrite($handle, json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        fwrite($handle, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         fflush($handle);
         flock($handle, LOCK_UN);
     } finally {
         fclose($handle);
     }
+
+    return $result;
 }
 
 function data_path(string $file): string
 {
-    return dirname(__DIR__) . '/data/' . $file;
+    return rtrim((string) config_value('data_dir', dirname(__DIR__) . '/data'), '/') . '/' . $file;
 }
 
 function require_login(): void
@@ -69,17 +110,89 @@ function require_login(): void
     }
 }
 
-function current_user(): ?array
+function users_all(): array
 {
-    if (empty($_SESSION['user_id'])) {
-        return null;
-    }
+    return json_file_read(data_path('users.json'), []);
+}
 
-    foreach (json_file_read(data_path('users.json'), []) as $user) {
-        if (($user['id'] ?? '') === $_SESSION['user_id']) {
+function user_find(string $userId): ?array
+{
+    foreach (users_all() as $user) {
+        if (($user['id'] ?? '') === $userId) {
             return $user;
         }
     }
 
     return null;
 }
+
+/**
+ * @param callable(array &$user): mixed $mutator
+ */
+function user_update(string $userId, callable $mutator): mixed
+{
+    return json_file_update(data_path('users.json'), [], static function (array &$users) use ($userId, $mutator): mixed {
+        foreach ($users as &$user) {
+            if (($user['id'] ?? '') === $userId) {
+                return $mutator($user);
+            }
+        }
+        unset($user);
+
+        throw new RuntimeException('Benutzer nicht gefunden.');
+    });
+}
+
+function current_user(): ?array
+{
+    if (empty($_SESSION['user_id'])) {
+        return null;
+    }
+
+    return user_find((string) $_SESSION['user_id']);
+}
+
+function valid_station_id(string $stationId): bool
+{
+    return (bool) preg_match('/^[A-Za-z0-9_-]{1,64}$/', $stationId);
+}
+
+function format_price(float $price): string
+{
+    return number_format($price, 3, ',', '.') . ' €';
+}
+
+/**
+ * <link>-Tags für Favicon und Apple-Touch-Icon. Pfade (relativ zum Webroot oder absolute URLs)
+ * kommen aus config.php ('favicon', 'apple_touch_icon'). Lokale Dateien bekommen einen
+ * Versionsparameter, damit Browser ein geändertes Icon nicht aus dem Cache zeigen.
+ */
+function icon_links(): string
+{
+    $icon = static function (string $path): string {
+        $file = dirname(__DIR__) . '/' . ltrim($path, '/');
+        if (!preg_match('#^(https?:)?//#', $path) && is_file($file)) {
+            $path .= (str_contains($path, '?') ? '&' : '?') . 'v=' . filemtime($file);
+        }
+
+        return htmlspecialchars($path, ENT_QUOTES, 'UTF-8');
+    };
+    $types = ['png' => 'image/png', 'svg' => 'image/svg+xml', 'ico' => 'image/x-icon', 'webp' => 'image/webp'];
+
+    $favicon = (string) config_value('favicon', 'assets/icon-32.png');
+    $appleTouchIcon = (string) config_value('apple_touch_icon', 'assets/icon-180.png');
+    $extension = strtolower(pathinfo((string) parse_url($favicon, PHP_URL_PATH), PATHINFO_EXTENSION));
+    $type = isset($types[$extension]) ? ' type="' . $types[$extension] . '"' : '';
+
+    return '<link rel="icon" href="' . $icon($favicon) . '"' . $type . ">\n"
+        . '    <link rel="apple-touch-icon" href="' . $icon($appleTouchIcon) . "\">\n";
+}
+
+const FUEL_LABELS = ['e5' => 'Super E5', 'e10' => 'Super E10', 'diesel' => 'Diesel'];
+
+require __DIR__ . '/http.php';
+require __DIR__ . '/tankerkoenig.php';
+require __DIR__ . '/history.php';
+require __DIR__ . '/alerts.php';
+require __DIR__ . '/webpush.php';
+require __DIR__ . '/notify.php';
