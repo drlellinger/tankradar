@@ -158,9 +158,13 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
 
 /* Direktlink zum Telegram-Bot */
-.telegram-open { display: inline-flex; align-items: center; padding: .7rem 1rem; color: #fff !important; font-weight: 650; text-decoration: none; background: #229ed9; border-radius: 11px; white-space: nowrap; }
+.channel-button { display: inline-flex; align-items: center; padding: .4rem .75rem; color: #fff !important; font-size: .85rem; font-weight: 650; line-height: 1.3; text-decoration: none; border: 0; border-radius: 9px; white-space: nowrap; cursor: pointer; }
+.telegram-open { background: #229ed9; }
 .telegram-open:hover { background: #1b8bc0; }
 .telegram-open:focus-visible { outline: 3px solid rgba(34,158,217,.35); outline-offset: 2px; }
+.danger-button { background: #c0362c; }
+.danger-button:hover { background: #a32c23; }
+.danger-button:focus-visible { outline: 3px solid rgba(192,54,44,.35); outline-offset: 2px; }
 
 /* Kopfleiste bündig mit dem Inhalt (.shell: max. 1180px, mind. 1rem Rand) */
 .topbar { padding-inline: max(1rem, calc((100% - 1180px) / 2)); }
@@ -168,6 +172,7 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 /* Skeletons in Dialogen (Einstellungen, Alarme, Verwaltung) */
 .skeleton-group { display: grid; gap: .45rem; padding: .2rem 0; }
 .skeleton-pill { flex: 0 0 auto; width: 5.5rem; height: 2.3rem; border-radius: 11px; }
+.channel-actions .skeleton-pill { width: 6rem; height: 1.95rem; border-radius: 9px; }
 .skeleton-row { align-items: center; }
 .skeleton-row .skeleton:not(.skeleton-pill) { height: .7rem; }
 .skeleton-row .skeleton:first-child { height: .85rem; }

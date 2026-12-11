@@ -666,8 +666,8 @@ function renderTelegram(settings) {
     const botUrl = telegram.bot_username ? `https://t.me/${encodeURIComponent(telegram.bot_username)}` : '';
     if (telegram.linked) {
         state.innerHTML = botUrl ? `Verbunden mit <a href="${botUrl}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'Verbunden';
-        actions.innerHTML = (botUrl ? `<a class="secondary-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">Chat öffnen</a>` : '')
-            + '<button type="button" class="quiet-button" data-action="unlink">Trennen</button>';
+        actions.innerHTML = (botUrl ? `<a class="channel-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">Chat öffnen</a>` : '')
+            + '<button type="button" class="channel-button danger-button" data-action="unlink">Trennen</button>';
         actions.querySelector('[data-action="unlink"]').addEventListener('click', async () => applySettings(await api('telegram-unlink', { method: 'POST' })));
         return;
     }
@@ -677,7 +677,7 @@ function renderTelegram(settings) {
         ? `Öffne ${bot} in Telegram, tippe auf <b>Starten</b> (oder schicke <code>/start</code>) und gib den Code hier ein.`
         : `Schicke <code>/start</code> an ${bot} und gib den Code hier ein.`)
         + (telegram.bot_running ? '' : '<br><span class="is-error">Der Bot-Dienst antwortet gerade nicht. Läuft bin/telegram-bot.php?</span>');
-    actions.innerHTML = (botUrl ? `<a class="secondary-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">In Telegram öffnen</a>` : '')
+    actions.innerHTML = (botUrl ? `<a class="channel-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">In Telegram öffnen</a>` : '')
         + '<form class="telegram-code-form"><input name="code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" aria-label="Telegram-Code" required><button type="submit" class="secondary-button">Verbinden</button></form>';
     actions.querySelector('form').addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -725,7 +725,7 @@ async function renderPush(settings) {
     state.textContent = (active ? 'Aktiv' : 'Nicht aktiv') + (others > 0 ? ` · ${others} weitere${others === 1 ? 's' : ''} Gerät${others === 1 ? '' : 'e'}` : '');
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = active ? 'quiet-button' : 'secondary-button';
+    button.className = active ? 'channel-button danger-button' : 'secondary-button';
     button.textContent = active ? 'Deaktivieren' : 'Aktivieren';
     button.addEventListener('click', async () => {
         try {
