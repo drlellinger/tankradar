@@ -137,3 +137,22 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 	main.shell #map { min-height: 0; height: var(--results-height); }
 	main.shell .station-list { max-height: var(--results-height); }
 }
+
+/* Skeleton-Loader für die Tankstellenliste */
+.skeleton-item { cursor: default; }
+.skeleton-body { display: grid; flex: 1; gap: .55rem; }
+.skeleton { display: block; height: .8rem; border-radius: 999px; background: linear-gradient(90deg, #e3eaee 0%, #f3f7f9 50%, #e3eaee 100%) 0 0 / 200% 100%; animation: skeleton-shimmer 1.3s ease-in-out infinite; }
+.skeleton-title { width: 62%; height: 1rem; }
+.skeleton-line { width: 85%; }
+.skeleton-bubbles { display: flex; gap: .4rem; margin: .15rem 0; }
+.skeleton-bubble { width: 4.6rem; height: 1.6rem; }
+.skeleton-meta { width: 38%; }
+.skeleton-star { flex: 0 0 auto; width: 1.6rem; height: 1.6rem; }
+.skeleton-item:nth-child(3) .skeleton-title { width: 48%; }
+.skeleton-item:nth-child(4) .skeleton-title { width: 70%; }.skeleton-item:nth-child(4) .skeleton-line { width: 72%; }
+.skeleton-item:nth-child(5) .skeleton-title { width: 55%; }
+@keyframes skeleton-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-color-scheme: dark) {
+	.skeleton { background-image: linear-gradient(90deg, #2a3a43 0%, #364953 50%, #2a3a43 100%); }
+}
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

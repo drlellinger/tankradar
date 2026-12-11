@@ -160,10 +160,26 @@ function sortStations(stations) {
     });
 }
 
+function renderListSkeleton(count = 5) {
+    const item = '<div class="station-item skeleton-item" aria-hidden="true"><div class="skeleton-body">'
+        + '<span class="skeleton skeleton-title"></span><span class="skeleton skeleton-line"></span>'
+        + '<div class="skeleton-bubbles"><span class="skeleton skeleton-bubble"></span><span class="skeleton skeleton-bubble"></span><span class="skeleton skeleton-bubble"></span></div>'
+        + '<span class="skeleton skeleton-meta"></span></div><span class="skeleton skeleton-star"></span></div>';
+    listElement.innerHTML = `<span class="visually-hidden">Tankstellen werden geladen …</span>${item.repeat(count)}`;
+    listElement.setAttribute('aria-busy', 'true');
+}
+
+function clearListSkeleton() {
+    if (listElement.getAttribute('aria-busy') !== 'true') return;
+    listElement.replaceChildren();
+    listElement.removeAttribute('aria-busy');
+}
+
 function renderStations(stations) {
     activeMarkers.forEach((marker) => marker.remove());
     activeMarkers = [];
     listElement.replaceChildren();
+    listElement.removeAttribute('aria-busy');
 
     stations.forEach((station) => {
         const marker = L.marker([station.lat, station.lng]).addTo(map);
@@ -193,11 +209,13 @@ function renderStations(stations) {
 async function search() {
     if (!activeLocation) {
         setResultSummary('');
+        clearListSkeleton();
         setStatus('Bitte Standort erlauben oder zuerst einen Wohnort speichern.', true);
         return;
     }
     setStatus('');
     setResultSummary('Preise werden geladen …');
+    renderListSkeleton();
     const radius = document.querySelector('#radius').value;
     const params = new URLSearchParams({ action: 'stations', latitude: activeLocation.latitude, longitude: activeLocation.longitude, radius });
     const controller = new AbortController();
@@ -218,6 +236,7 @@ async function search() {
         setResultSummary(`${stations.length} ${stations.length === 1 ? 'Tankstelle' : 'Tankstellen'} im Umkreis von ${radius} km`);
     } catch (error) {
         setResultSummary('');
+        clearListSkeleton();
         setStatus(error.name === 'AbortError' ? 'Die Tankstellensuche hat zu lange gedauert.' : error.message, true);
     } finally {
         window.clearTimeout(timeout);
@@ -278,6 +297,7 @@ homeButton.addEventListener('click', () => {
 });
 document.querySelector('#locate-button').addEventListener('click', () => {
     setResultSummary('Standort wird ermittelt …');
+    renderListSkeleton();
     navigator.geolocation.getCurrentPosition((position) => {
         activeLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
         locationSource = 'gps';
@@ -287,6 +307,7 @@ document.querySelector('#locate-button').addEventListener('click', () => {
         search();
     }, () => {
         setResultSummary('');
+        clearListSkeleton();
         setStatus('Der Standort konnte nicht ermittelt werden.', true);
     });
 });
