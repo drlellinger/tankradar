@@ -137,7 +137,7 @@ async function showStationDetails(station) {
         const details = { ...station, ...(result.station || result) };
         const openingTimes = details.openingTimes || details.openingHours || details.opening_hours || result.openingTimes || result.openingHours || result.opening_hours;
         const address = `${details.street || station.street || ''} ${details.houseNumber || station.houseNumber || ''}, ${details.postCode || station.postCode || ''} ${details.place || station.place || ''}`;
-        stationDetails.innerHTML = `<p class="eyebrow">Tankstelle</p><h2>${escapeHtml(details.name || station.name)}</h2><p class="muted">${escapeHtml(address)}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div>`
+        stationDetails.innerHTML = `<h2>${escapeHtml(details.name || station.name)}</h2><p class="muted">${escapeHtml(address)}</p><div class="fuel-bubbles">${fuelBubbles(details)}</div>`
             + '<h3>Preisverlauf · 7 Tage</h3><div class="history-chart" data-history><p class="muted">Verlauf wird geladen …</p></div>'
             + '<h3>Preisalarm</h3><div data-station-alerts></div>'
             + `<h3>Öffnungszeiten</h3><div class="opening-list">${openingRows(openingTimes)}</div>`;
