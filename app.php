@@ -18,7 +18,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     <link rel="manifest" href="manifest.webmanifest">
     <?= icon_links() ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="assets/app.css">
+    <link rel="stylesheet" href="<?= asset_url('assets/app.css') ?>">
 </head>
 <body>
     <header class="topbar">
@@ -154,6 +154,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     <?php endif; ?>
     <script>window.TANKRADAR_CONFIG = <?= json_encode(['tileUrl' => $config['tile_url'], 'tileAttribution' => $config['tile_attribution'], 'favorites' => $user['favorites'] ?? [], 'home' => $user['home'] ?? null], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="assets/app.js"></script>
+    <script src="<?= asset_url('assets/app.js') ?>"></script>
 </body>
 </html>

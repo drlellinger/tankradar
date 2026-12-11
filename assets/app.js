@@ -160,6 +160,22 @@ function sortStations(stations) {
     });
 }
 
+/* Skeleton-Platzhalter für Texte, Buttons und Zeilen in Dialogen */
+function skeletonText(...widths) {
+    return `<span class="skeleton-group" aria-hidden="true">${widths.map((width) => `<span class="skeleton" style="width:${width}%"></span>`).join('')}</span>`;
+}
+
+function skeletonPill() {
+    return '<span class="skeleton skeleton-pill" aria-hidden="true"></span>';
+}
+
+function skeletonRows(count = 3) {
+    const row = (index) => `<div class="alert-row skeleton-row" aria-hidden="true"><div class="skeleton-body">`
+        + `<span class="skeleton" style="width:${[58, 46, 64][index % 3]}%"></span><span class="skeleton" style="width:${[78, 70, 84][index % 3]}%"></span>`
+        + `<span class="skeleton" style="width:${[40, 52, 34][index % 3]}%"></span></div>${skeletonPill()}</div>`;
+    return `<span class="visually-hidden">Wird geladen …</span>${Array.from({ length: count }, (_, index) => row(index)).join('')}`;
+}
+
 function renderListSkeleton(count = 5) {
     const item = '<div class="station-item skeleton-item" aria-hidden="true"><div class="skeleton-body">'
         + '<span class="skeleton skeleton-title"></span><span class="skeleton skeleton-line"></span>'
@@ -647,14 +663,15 @@ function renderTelegram(settings) {
         state.textContent = 'Auf diesem Server nicht eingerichtet (Bot-Token in der Konfiguration fehlt).';
         return;
     }
+    const botUrl = telegram.bot_username ? `https://t.me/${encodeURIComponent(telegram.bot_username)}` : '';
     if (telegram.linked) {
-        state.textContent = 'Verbunden';
-        actions.innerHTML = '<button type="button" class="quiet-button" data-action="unlink">Trennen</button>';
+        state.innerHTML = botUrl ? `Verbunden mit <a href="${botUrl}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'Verbunden';
+        actions.innerHTML = (botUrl ? `<a class="secondary-button telegram-open" href="${botUrl}" target="_blank" rel="noopener">Chat öffnen</a>` : '')
+            + '<button type="button" class="quiet-button" data-action="unlink">Trennen</button>';
         actions.querySelector('[data-action="unlink"]').addEventListener('click', async () => applySettings(await api('telegram-unlink', { method: 'POST' })));
         return;
     }
 
-    const botUrl = telegram.bot_username ? `https://t.me/${encodeURIComponent(telegram.bot_username)}` : '';
     const bot = botUrl ? `<a href="${botUrl}" target="_blank" rel="noopener">@${escapeHtml(telegram.bot_username)}</a>` : 'den Tankradar-Bot';
     state.innerHTML = (botUrl
         ? `Öffne ${bot} in Telegram, tippe auf <b>Starten</b> (oder schicke <code>/start</code>) und gib den Code hier ein.`
@@ -740,6 +757,8 @@ function applySettings(settings) {
 
 async function openAlertsDialog() {
     setAlertsStatus('');
+    document.querySelector('#worker-status').innerHTML = skeletonText(72);
+    document.querySelector('#alerts-list').innerHTML = skeletonRows(2);
     alertsDialog.showModal();
     try {
         const [settings, alerts] = await Promise.all([api('settings'), refreshAlertCount()]);
@@ -753,6 +772,12 @@ async function openAlertsDialog() {
 async function openSettingsDialog() {
     setSettingsStatus('');
     alertsDialog.close();
+    if (!currentSettings) {
+        for (const channel of ['telegram', 'push']) {
+            document.querySelector(`#${channel}-state`).innerHTML = skeletonText(88, 60);
+            document.querySelector(`#${channel}-actions`).innerHTML = skeletonPill();
+        }
+    }
     settingsDialog.showModal();
     try {
         const settings = await api('settings');
@@ -965,6 +990,8 @@ if (adminDialog) {
     document.querySelector('[data-open="admin"]').addEventListener('click', () => {
         setAdminStatus('');
         shareBox.hidden = true;
+        document.querySelector('#invite-list').innerHTML = skeletonRows(2);
+        document.querySelector('#user-list').innerHTML = skeletonRows(3);
         adminDialog.showModal();
         loadAdmin();
     });

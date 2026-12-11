@@ -164,3 +164,14 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 
 /* Kopfleiste bündig mit dem Inhalt (.shell: max. 1180px, mind. 1rem Rand) */
 .topbar { padding-inline: max(1rem, calc((100% - 1180px) / 2)); }
+
+/* Skeletons in Dialogen (Einstellungen, Alarme, Verwaltung) */
+.skeleton-group { display: grid; gap: .45rem; padding: .2rem 0; }
+.skeleton-pill { flex: 0 0 auto; width: 5.5rem; height: 2.3rem; border-radius: 11px; }
+.skeleton-row { align-items: center; }
+.skeleton-row .skeleton:not(.skeleton-pill) { height: .7rem; }
+.skeleton-row .skeleton:first-child { height: .85rem; }
+.alert-row .skeleton { background-image: linear-gradient(90deg, #dde6eb 0%, #ecf2f5 50%, #dde6eb 100%); }
+@media (prefers-color-scheme: dark) {
+	.alert-row .skeleton { background-image: linear-gradient(90deg, #2e404a 0%, #3a4f5a 50%, #2e404a 100%); }
+}

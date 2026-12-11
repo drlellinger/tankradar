@@ -31,7 +31,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
     <meta name="robots" content="noindex">
     <title>Tankradar · Neues Passwort</title>
     <?= icon_links() ?>
-    <link rel="stylesheet" href="assets/app.css">
+    <link rel="stylesheet" href="<?= asset_url('assets/app.css') ?>">
 </head>
 <body class="auth-page">
     <main class="auth-card" aria-labelledby="reset-title">
