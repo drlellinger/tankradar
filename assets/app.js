@@ -769,6 +769,17 @@ async function openAlertsDialog() {
     }
 }
 
+/* Formularfelder, deren Wert vom Server kommt: bis zum Laden als Skeleton gesperrt */
+const settingsFields = ['#display-name', '#summary-time', '#summary-fuel'].map((selector) => document.querySelector(selector));
+
+function setSettingsFieldsLoading(loading) {
+    settingsFields.forEach((field) => {
+        field.classList.toggle('is-skeleton', loading);
+        field.disabled = loading;
+        field.toggleAttribute('aria-busy', loading);
+    });
+}
+
 async function openSettingsDialog() {
     setSettingsStatus('');
     alertsDialog.close();
@@ -777,6 +788,7 @@ async function openSettingsDialog() {
             document.querySelector(`#${channel}-state`).innerHTML = skeletonText(88, 60);
             document.querySelector(`#${channel}-actions`).innerHTML = skeletonPill();
         }
+        setSettingsFieldsLoading(true);
     }
     settingsDialog.showModal();
     try {
@@ -785,6 +797,8 @@ async function openSettingsDialog() {
         document.querySelector('#display-name').value = settings.display_name || '';
     } catch (error) {
         setSettingsStatus(error.message, true);
+    } finally {
+        setSettingsFieldsLoading(false);
     }
 }
 

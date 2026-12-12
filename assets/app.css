@@ -180,3 +180,12 @@ main.shell h1 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
 @media (prefers-color-scheme: dark) {
 	.alert-row .skeleton { background-image: linear-gradient(90deg, #2e404a 0%, #3a4f5a 50%, #2e404a 100%); }
 }
+
+/* Formularfelder mit Server-Wert (Anzeigename, Zusammenfassung) während des Ladens */
+input.is-skeleton, select.is-skeleton { color: transparent; border-color: transparent; background: linear-gradient(90deg, #e3eaee 0%, #f3f7f9 50%, #e3eaee 100%) 0 0 / 200% 100%; animation: skeleton-shimmer 1.3s ease-in-out infinite; cursor: progress; }
+input.is-skeleton::placeholder { color: transparent; }
+input.is-skeleton::-webkit-calendar-picker-indicator { opacity: 0; }
+@media (prefers-color-scheme: dark) {
+	input.is-skeleton, select.is-skeleton { background-image: linear-gradient(90deg, #2a3a43 0%, #364953 50%, #2a3a43 100%); }
+}
+@media (prefers-reduced-motion: reduce) { input.is-skeleton, select.is-skeleton { animation: none; } }
