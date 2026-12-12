@@ -194,7 +194,7 @@ function telegram_handle_message(array $message): void
     $command = strtolower((string) preg_replace('/@\w+$/', '', strtok($text, " \n")));
     if ($command === '/start' || $command === '/code') {
         $code = telegram_issue_code($chatId, (string) ($message['from']['first_name'] ?? ''));
-        $linked = array_column(array_filter(users_all(), static fn (array $user): bool => (string) ($user['telegram_chat_id'] ?? '') === $chatId), 'username');
+        $linked = array_column(telegram_users_for_chat($chatId), 'username');
         telegram_send_html($chatId, "Dein Tankradar-Code:\n\n<code>" . telegram_format_code($code) . "</code>\n\n"
             . 'Gib ihn im Portal unter <b>Menü → Einstellungen → Verknüpfungen</b> ein. Er ist ' . intdiv(TELEGRAM_CODE_TTL_SECONDS, 60) . ' Minuten gültig.'
             . ($linked !== [] ? "\n\nDieser Chat ist bereits verbunden mit: " . htmlspecialchars(implode(', ', $linked), ENT_NOQUOTES, 'UTF-8') . '.' : ''));
@@ -207,8 +207,165 @@ function telegram_handle_message(array $message): void
 
         return;
     }
+    if ($command === '/current' || $command === '/stats') {
+        $users = telegram_users_for_chat($chatId);
+        if ($users === []) {
+            telegram_send_html($chatId, 'Dieser Chat ist mit keinem Tankradar-Konto verbunden. Schicke /start, um einen Code zum Verbinden zu bekommen.');
 
-    telegram_send_html($chatId, "<b>Tankradar</b>\n/start – Code zum Verbinden mit dem Portal\n/stop – Verbindung trennen");
+            return;
+        }
+        foreach ($users as $user) {
+            [$header, $blocks] = $command === '/current' ? telegram_current_message($user, time()) : telegram_stats_message($user, time());
+            if (count($users) > 1) {
+                $header .= ' · ' . telegram_escape((string) $user['username']);
+            }
+            telegram_send_blocks($chatId, $header, $blocks);
+        }
+
+        return;
+    }
+
+    telegram_send_html($chatId, "<b>Tankradar</b>\n/current – aktuelle Preise deiner Favoriten\n/stats – 7-Tage-Statistik deiner Favoriten\n/start – Code zum Verbinden mit dem Portal\n/stop – Verbindung trennen");
+}
+
+/** Befehle für das Telegram-Menü (setMyCommands). */
+const TELEGRAM_COMMANDS = [
+    ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten'],
+    ['command' => 'stats', 'description' => '7-Tage-Statistik deiner Favoriten'],
+    ['command' => 'start', 'description' => 'Code zum Verbinden mit Tankradar'],
+    ['command' => 'stop', 'description' => 'Verbindung trennen'],
+];
+
+/** Telegram erlaubt 4096 Zeichen pro Nachricht; etwas Luft für Entities lassen. */
+const TELEGRAM_MESSAGE_LIMIT = 4000;
+
+function telegram_escape(string $text): string
+{
+    return htmlspecialchars($text, ENT_NOQUOTES, 'UTF-8');
+}
+
+/** @return list<array> Benutzer, die mit diesem Chat verbunden sind. */
+function telegram_users_for_chat(string $chatId): array
+{
+    return array_values(array_filter(users_all(), static fn (array $user): bool => (string) ($user['telegram_chat_id'] ?? '') === $chatId));
+}
+
+/** Schickt Kopfzeile und Blöcke; wird die Nachricht zu lang, auf mehrere aufgeteilt. */
+function telegram_send_blocks(string $chatId, string $header, array $blocks): void
+{
+    $message = $header;
+    foreach ($blocks as $block) {
+        if (mb_strlen($message . "\n\n" . $block) > TELEGRAM_MESSAGE_LIMIT) {
+            telegram_send_html($chatId, $message);
+            $message = $block;
+            continue;
+        }
+        $message .= "\n\n" . $block;
+    }
+    telegram_send_html($chatId, $message);
+}
+
+/**
+ * Favoriten eines Benutzers mit ihrer aufgezeichneten Historie. Der Worker schreibt jeden
+ * Preiswechsel mit; der letzte Eintrag ist also der aktuell gültige Preis.
+ *
+ * @return list<array{label: string, entries: list<array>, current: ?array}>
+ */
+function telegram_favorites(array $user): array
+{
+    $favorites = [];
+    foreach (array_unique(array_filter($user['favorites'] ?? [], static fn (mixed $id): bool => is_string($id) && valid_station_id($id))) as $stationId) {
+        $entries = history_entries($stationId);
+        $favorites[] = ['label' => station_label($stationId), 'entries' => $entries, 'current' => $entries === [] ? null : $entries[count($entries) - 1]];
+    }
+
+    return $favorites;
+}
+
+/** Kraftstoffe aus der Einstellung der Tagesübersicht, ohne Einstellung alle. */
+function user_fuels(array $user): array
+{
+    $fuel = $user['summary_fuel'] ?? '';
+
+    return in_array($fuel, HISTORY_FUELS, true) ? [$fuel] : HISTORY_FUELS;
+}
+
+function telegram_no_favorites(): string
+{
+    return 'Du hast noch keine Favoriten. Markiere Tankstellen im Portal mit ☆, dann zeichnet Tankradar ihre Preise auf.';
+}
+
+/** @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle, günstigste zuerst. */
+function telegram_current_message(array $user, int $now): array
+{
+    $favorites = telegram_favorites($user);
+    if ($favorites === []) {
+        return ['<b>Aktuelle Preise</b>', [telegram_no_favorites()]];
+    }
+
+    $fuels = user_fuels($user);
+    $rows = [];
+    foreach ($favorites as $favorite) {
+        $lines = [];
+        foreach ($fuels as $fuel) {
+            $price = $favorite['current'][$fuel] ?? null;
+            if ($price === null) {
+                continue;
+            }
+            $stats = history_stats($favorite['entries'], $fuel, $now - ALERT_WINDOW_SECONDS, $now);
+            $isLow = $stats !== null && $stats['covered'] >= ALERT_MIN_COVERAGE_SECONDS && $price <= $stats['min'] + 0.0005;
+            $lines[] = (count($fuels) > 1 ? FUEL_LABELS[$fuel] . ': ' : '') . '<b>' . format_price($price) . '</b>' . ($isLow ? ' · 7-Tage-Tief' : '');
+        }
+        $rows[] = [
+            'sort' => $favorite['current'][$fuels[0]] ?? PHP_FLOAT_MAX,
+            'text' => '<b>' . telegram_escape($favorite['label']) . "</b>\n"
+                . ($lines === [] ? 'Noch keine Preise aufgezeichnet.' : implode("\n", $lines)),
+        ];
+    }
+    usort($rows, static fn (array $first, array $second): int => $first['sort'] <=> $second['sort']);
+
+    $lastRun = (int) (json_file_read(data_path('worker-status.json'), [])['last_run_at'] ?? 0);
+    $header = '<b>Aktuelle Preise' . (count($fuels) === 1 ? ' ' . FUEL_LABELS[$fuels[0]] : '') . '</b>'
+        . ($lastRun > 0 ? "\nStand: " . date(date('Y-m-d', $lastRun) === date('Y-m-d', $now) ? 'H:i' : 'd.m. H:i', $lastRun) . ' Uhr' : '');
+
+    return [$header, array_column($rows, 'text')];
+}
+
+/** @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle. */
+function telegram_stats_message(array $user, int $now): array
+{
+    $favorites = telegram_favorites($user);
+    $fuels = user_fuels($user);
+    $header = '<b>Statistik der letzten 7 Tage' . (count($fuels) === 1 ? ' · ' . FUEL_LABELS[$fuels[0]] : '') . '</b>';
+    if ($favorites === []) {
+        return [$header, [telegram_no_favorites()]];
+    }
+
+    $number = static fn (float $price): string => number_format($price, 3, ',', '.');
+    $cents = static fn (float $difference): string => ($difference > 0.0005 ? '+' : ($difference < -0.0005 ? '−' : '±')) . number_format(abs($difference) * 100, 1, ',', '') . ' ct';
+    $blocks = [];
+    foreach ($favorites as $favorite) {
+        $lines = [];
+        $covered = 0;
+        foreach ($fuels as $fuel) {
+            $stats = history_stats($favorite['entries'], $fuel, $now - ALERT_WINDOW_SECONDS, $now);
+            if ($stats === null) {
+                continue;
+            }
+            $covered = max($covered, $stats['covered']);
+            $price = $favorite['current'][$fuel] ?? null;
+            $lines[] = (count($fuels) > 1 ? FUEL_LABELS[$fuel] . ': ' : '')
+                . 'Ø <b>' . format_price($stats['avg']) . '</b> · ' . $number($stats['min']) . '–' . $number($stats['max']) . ' €'
+                . ($price !== null ? ' · jetzt ' . $cents($price - $stats['avg']) : '');
+        }
+        if ($lines !== [] && $covered < ALERT_WINDOW_SECONDS - 3600) {
+            $lines[] = '<i>Daten erst für ' . number_format($covered / 86400, 1, ',', '') . ' Tage</i>';
+        }
+        $blocks[] = '<b>' . telegram_escape($favorite['label']) . "</b>\n"
+            . ($lines === [] ? 'Noch keine Preise aufgezeichnet.' : implode("\n", $lines));
+    }
+
+    return [$header, $blocks];
 }
 
 /* ---------- Web-Push-Abonnements ---------- */

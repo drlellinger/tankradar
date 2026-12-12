@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-// Tankradar-Telegram-Bot: beantwortet /start (Verbindungscode), /stop und /hilfe per Long Polling.
+// Tankradar-Telegram-Bot: beantwortet /start (Verbindungscode), /stop, /current (Favoritenpreise)
+// und /stats (7-Tage-Statistik der Favoriten) per Long Polling.
 // Läuft dauerhaft – mit Docker als Service "bot", sonst z. B. als systemd-Dienst (siehe README).
 // Für den Bot darf kein Webhook gesetzt sein; es darf nur ein Bot-Prozess pro Token laufen.
 
@@ -38,10 +39,7 @@ while ($botName === null) {
         $me = telegram_api('getMe');
         $botName = (string) ($me['username'] ?? '');
         telegram_state_update(['bot_username' => $botName]);
-        telegram_api('setMyCommands', ['commands' => [
-            ['command' => 'start', 'description' => 'Code zum Verbinden mit Tankradar'],
-            ['command' => 'stop', 'description' => 'Verbindung trennen'],
-        ]]);
+        telegram_api('setMyCommands', ['commands' => TELEGRAM_COMMANDS]);
         bot_log('Bot @' . $botName . ' gestartet.');
     } catch (Throwable $exception) {
         bot_log('Start fehlgeschlagen: ' . $exception->getMessage() . " – neuer Versuch in {$backoff}s.");
