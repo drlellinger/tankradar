@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-$configPath = dirname(__DIR__) . '/config.php';
+// TANKRADAR_CONFIG erlaubt eine andere Konfigurationsdatei, z. B. für die Tests.
+$configPath = getenv('TANKRADAR_CONFIG') ?: dirname(__DIR__) . '/config.php';
 if (!is_file($configPath)) {
     throw new RuntimeException('Tankradar ist nicht konfiguriert: config.php fehlt. Bitte config.example.php nach config.php kopieren und den Tankerkönig-API-Key eintragen.');
 }
@@ -102,6 +103,11 @@ function data_path(string $file): string
     return rtrim((string) config_value('data_dir', dirname(__DIR__) . '/data'), '/') . '/' . $file;
 }
 
+/**
+ * Bricht die Anfrage ohne gültige Sitzung ab (JSON-Fehler oder Weiterleitung zur Anmeldung).
+ *
+ * @SuppressWarnings("PHPMD.ExitExpression") Ohne Anmeldung darf nichts weiter ausgeführt werden.
+ */
 function require_login(bool $json = false): void
 {
     if (session_user_valid()) {

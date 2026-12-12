@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
- <!-- Hier kommt dann ein Github Action Badge hin sobald es verfügbar ist-->
+  <a href="https://github.com/drlellinger/tankradar/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/drlellinger/tankradar/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
 ---
@@ -265,6 +265,21 @@ Das Icon der installierten Web-App und der Push-Benachrichtigungen kommt aus `ma
 ### Karten
 
 Tankradar nutzt Leaflet und OpenStreetMap-Kacheln. Für Adressen, Namen, Öffnungszeiten und alternative Kraftstoffe wird OpenStreetMap über einen konfigurierbaren Overpass-Endpunkt ergänzt. Die Kachel-URL und der Overpass-Endpunkt stehen in `config.php`. Die OpenStreetMap-Attribution muss erhalten bleiben.
+
+## Entwicklung
+
+Unit-Tests (PHPUnit), PHP Mess Detector und ein Syntax-Check laufen mit einem Skript. Ist kein PHP installiert, nutzt es automatisch den Container `php:8.5-cli`. PHPUnit und PHPMD werden als PHAR nach `.tools/` geladen; das Projekt selbst bleibt ohne Composer-Abhängigkeiten.
+
+```sh
+scripts/qa.sh            # alles
+scripts/qa.sh test       # nur PHPUnit, z. B. scripts/qa.sh test --filter AlertsTest
+scripts/qa.sh phpmd      # nur PHP Mess Detector
+scripts/qa.sh lint       # nur php -l
+```
+
+Die Tests liegen in [`tests/Unit/`](tests/Unit/) und arbeiten mit einem eigenen temporären Datenverzeichnis; Tankerkönig und Telegram fragen sie nie ab. Die PHPMD-Regeln stehen in [`phpmd.xml`](phpmd.xml). Bewusste Ausnahmen sind als `@SuppressWarnings` direkt an der Funktion begründet.
+
+Bei jedem Push und Pull Request führt [GitHub Actions](.github/workflows/ci.yml) Tests und PHPMD aus, baut das Docker-Image und prüft im laufenden Container, dass die Startseite erreichbar ist und Konfiguration und Quellcode gesperrt sind. PHPMD-Funde erscheinen als Anmerkungen im Pull Request.
 
 ## Datenquellen
 

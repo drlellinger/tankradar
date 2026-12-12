@@ -16,7 +16,11 @@ const TELEGRAM_NEARBY_RADII = [5, 10, 25];   // km; Tankerkönig erlaubt höchst
 const TELEGRAM_NEARBY_MIN_RESULTS = 3;       // weniger Treffer → nächstgrößerer Umkreis
 const TELEGRAM_NEARBY_CACHE_TTL = 180;
 
-/** @return list<array> Tankstellen im Umkreis (list.php, alle Sorten, nach Entfernung) */
+/**
+ * @return list<array> Tankstellen im Umkreis (list.php, alle Sorten, nach Entfernung)
+ *
+ * @SuppressWarnings("PHPMD.ErrorControlOperator") Eine parallel gelöschte Cache-Datei ist kein Fehler.
+ */
 function tankerkoenig_nearby(float $latitude, float $longitude, int $radius, int $now): array
 {
     // Abgelaufene Einträge löschen, damit keine standortbezogenen Daten liegen bleiben.
@@ -43,7 +47,12 @@ function tankerkoenig_nearby(float $latitude, float $longitude, int $radius, int
     return $stations;
 }
 
-/** @return array{0: string, 1: list<string>} Kopfzeile und Blöcke wie bei /current */
+/**
+ * @return array{0: string, 1: list<string>} Kopfzeile und Blöcke wie bei /current
+ *
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
+ */
 function telegram_nearby_message(array $user, float $latitude, float $longitude, int $now): array
 {
     $fuels = user_fuels($user);

@@ -28,6 +28,8 @@ const TELEGRAM_STRIKE_RESET = 7 * 86400;  // so lange ohne Verstoß, dann zähle
  *   blocked   = Chat ist gesperrt, Nachricht still ignorieren
  *   new_block = diese Nachricht hat die Sperre ausgelöst, einmal Bescheid geben
  *   warn      = kurz vor dem Limit für sinnlose Nachrichten
+ *
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
  */
 function telegram_guard_hit(string $chatId, bool $nonsense, int $now): array
 {

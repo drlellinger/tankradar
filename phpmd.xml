@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Tankradar"
+         xmlns="http://pmd.sf.net/ruleset/1.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sf.net/ruleset/1.0.0 http://pmd.sf.net/ruleset_xml_schema.xsd"
+         xsi:noNamespaceSchemaLocation="http://pmd.sf.net/ruleset_xml_schema.xsd">
+    <description>
+        PHP Mess Detector für Tankradar: prozeduraler Code ohne Namespaces und Autoloader.
+        Regeln, die nur für objektorientierten Code sinnvoll sind oder reine Stilfragen betreffen,
+        sind abgeschaltet. Bewusste Ausnahmen stehen als @SuppressWarnings direkt an der Funktion.
+    </description>
+
+    <rule ref="rulesets/cleancode.xml">
+        <!-- Stilfragen ohne Mehrwert für diesen Code. -->
+        <exclude name="ElseExpression"/>
+        <exclude name="BooleanArgumentFlag"/>
+        <exclude name="StaticAccess"/>
+        <exclude name="MissingImport"/>
+    </rule>
+    <rule ref="rulesets/cleancode.xml/MissingImport">
+        <properties>
+            <!-- Alles liegt im globalen Namespace: RuntimeException & Co. brauchen kein use. -->
+            <property name="ignore-global" value="true"/>
+        </properties>
+    </rule>
+
+    <rule ref="rulesets/codesize.xml"/>
+
+    <rule ref="rulesets/controversial.xml">
+        <!-- Die Einstiegsskripte arbeiten bewusst direkt mit $_GET, $_POST, $_SERVER und $_SESSION. -->
+        <exclude name="Superglobals"/>
+    </rule>
+
+    <rule ref="rulesets/design.xml"/>
+
+    <rule ref="rulesets/naming.xml">
+        <exclude name="ShortVariable"/>
+    </rule>
+    <rule ref="rulesets/naming.xml/ShortVariable">
+        <properties>
+            <property name="exceptions" value="id,i"/>
+        </properties>
+    </rule>
+
+    <rule ref="rulesets/unusedcode.xml"/>
+</ruleset>

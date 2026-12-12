@@ -197,6 +197,9 @@ exit($status['errors'] === [] ? 0 : 1);
 
 /**
  * Tagesübersicht: aktuelle Preise der Favoriten und Alarm-Tankstellen, günstigste zuerst.
+ *
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
  */
 function build_daily_summary(array $user, array $alerts, array $prices, array $history, int $now): ?array
 {

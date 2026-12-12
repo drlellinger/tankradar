@@ -7,6 +7,8 @@ declare(strict_types=1);
  *
  * @param array<string, string> $headers
  * @return array{status: int, body: string}
+ *
+ * @SuppressWarnings("PHPMD.ErrorControlOperator") Fehler werden über Status und Rückgabewert ausgewertet.
  */
 function http_request(string $method, string $url, array $headers = [], ?string $body = null, int $timeout = 10): array
 {

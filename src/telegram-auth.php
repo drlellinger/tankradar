@@ -71,6 +71,9 @@ function telegram_portal_markup(): ?array
  * Prüft die initData einer Mini-App (HMAC-SHA256, Schlüssel aus "WebAppData" und Bot-Token).
  *
  * @return array{id: int}|null Telegram-Nutzer oder null bei ungültigen/veralteten Daten
+ *
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
  */
 function telegram_verify_web_app_data(string $initData, int $now): ?array
 {

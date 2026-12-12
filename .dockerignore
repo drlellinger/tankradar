@@ -7,3 +7,9 @@ config.php
 data
 docs
 *.md
+tests
+scripts
+phpunit.xml
+phpmd.xml
+.tools
+.github

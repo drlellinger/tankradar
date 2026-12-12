@@ -18,3 +18,5 @@
 /data/telegram-codes.json
 /data/telegram-guard.json
 /.env
+/.tools/
+/.phpmd.result-cache.php

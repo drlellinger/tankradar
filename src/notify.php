@@ -182,7 +182,14 @@ function telegram_unlink_chat(string $chatId): int
     });
 }
 
-/** Beantwortet eine eingehende Bot-Nachricht. */
+/**
+ * Beantwortet eine eingehende Bot-Nachricht.
+ *
+ * @SuppressWarnings("PHPMD.EmptyCatchBlock") Die Tipp-Anzeige (sendChatAction) ist optional.
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
+ * @SuppressWarnings("PHPMD.ExcessiveMethodLength")
+ */
 function telegram_handle_message(array $message): void
 {
     $chatId = (string) ($message['chat']['id'] ?? '');
@@ -381,7 +388,13 @@ function telegram_no_favorites(): string
     return 'Du hast noch keine Favoriten. Markiere Tankstellen im Portal mit ☆, dann zeichnet Tankradar ihre Preise auf.';
 }
 
-/** @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle, günstigste zuerst. */
+/**
+ * @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle, günstigste zuerst.
+ *
+ * @SuppressWarnings("PHPMD.EmptyCatchBlock") Die Historie zu ergänzen ist optional, die Antwort geht vor.
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
+ */
 function telegram_current_message(array $user, int $now): array
 {
     $favorites = telegram_favorites($user);
@@ -450,7 +463,12 @@ function telegram_current_message(array $user, int $now): array
     return [$header, array_column($rows, 'text')];
 }
 
-/** @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle. */
+/**
+ * @return array{0: string, 1: list<string>} Kopfzeile und ein Block pro Tankstelle.
+ *
+ * @SuppressWarnings("PHPMD.CyclomaticComplexity") Bestehende Schuld, beim nächsten Umbau aufteilen.
+ * @SuppressWarnings("PHPMD.NPathComplexity")
+ */
 function telegram_stats_message(array $user, int $now): array
 {
     $favorites = telegram_favorites($user);

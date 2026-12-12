@@ -7,6 +7,11 @@ require_login(true);
 
 header('Content-Type: application/json; charset=utf-8');
 
+/**
+ * Schickt die JSON-Antwort und beendet die Anfrage.
+ *
+ * @SuppressWarnings("PHPMD.ExitExpression") Antwort ist das Ende jeder API-Anfrage.
+ */
 function respond(array $payload): never
 {
     echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
