@@ -1,0 +1,80 @@
+name: PHP-Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHPUnit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, openssl
+          coverage: none
+
+      - name: Syntax prüfen
+        run: scripts/qa.sh lint
+
+      - name: Unit-Tests
+        run: scripts/qa.sh test
+
+  phpmd:
+    name: PHP Mess Detector
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+
+      # Funde erscheinen als Anmerkungen direkt im Pull Request.
+      - name: PHPMD
+        shell: bash
+        run: |
+          set -o pipefail
+          scripts/qa.sh phpmd --format=github | sed "s#file=${GITHUB_WORKSPACE}/#file=#"
+
+  docker:
+    name: Docker-Image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Image bauen
+        run: docker build -t tankradar:ci .
+
+      - name: Smoke-Test
+        run: |
+          docker run -d --name tankradar -p 8080:80 -e TANKERKOENIG_API_KEY=ci-dummy tankradar:ci
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:8080/ && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'Tankradar'
+          curl -fsS -o /dev/null http://127.0.0.1:8080/manifest.webmanifest
+          # Konfiguration, Quellcode und CLI-Skripte sind gesperrt.
+          for file in config.php src/bootstrap.php bin/worker.php; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/$file")
+            echo "$file → $code"
+            test "$code" = 403
+          done
+
+      - name: Container-Log
+        if: always()
+        run: docker logs tankradar || true
