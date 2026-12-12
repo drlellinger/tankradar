@@ -273,7 +273,7 @@ function telegram_handle_message(array $message): void
 /** Befehlsliste; verbundene Chats sehen /code statt /start. */
 function telegram_help_html(bool $linked): string
 {
-    return "<b>Befehle</b>\n/current – aktuelle Preise deiner Favoriten (live)\n/stats – 7-Tage-Statistik deiner Favoriten\n"
+    return "<b>Befehle</b>\n/current – aktuelle Preise deiner Favoriten\n/stats – 7-Tage-Statistik deiner Favoriten\n"
         . ($linked ? "/code – Code, um ein weiteres Tankradar-Konto zu verbinden\n/stop – Verbindung trennen" : '/start – Code zum Verbinden mit dem Portal');
 }
 
@@ -285,7 +285,7 @@ const TELEGRAM_COUNTED_COMMANDS = ['/start', '/code'];
 
 /** Befehle für das Telegram-Menü (setMyCommands). */
 const TELEGRAM_COMMANDS = [
-    ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten (live)'],
+    ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten'],
     ['command' => 'stats', 'description' => '7-Tage-Statistik deiner Favoriten'],
     ['command' => 'start', 'description' => 'Mit Tankradar verbinden bzw. Befehle anzeigen'],
     ['command' => 'stop', 'description' => 'Verbindung trennen'],
