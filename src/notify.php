@@ -195,7 +195,10 @@ function telegram_handle_message(array $message): void
 
     // Spam-Schutz: Unbekanntes, Gruppen und das Anfordern von Codes zählen gegen das Limit.
     $now = time();
-    $counted = !$private || !in_array($command, TELEGRAM_KNOWN_COMMANDS, true) || in_array($command, TELEGRAM_COUNTED_COMMANDS, true);
+    // /start erzeugt nur in noch nicht verbundenen Chats einen Code; sonst zeigt es die Befehle.
+    $linkedUsers = $private && $command === '/start' ? telegram_users_for_chat($chatId) : [];
+    $counted = !$private || !in_array($command, TELEGRAM_KNOWN_COMMANDS, true)
+        || (in_array($command, TELEGRAM_COUNTED_COMMANDS, true) && !($command === '/start' && $linkedUsers !== []));
     $guard = telegram_guard_hit($chatId, $counted, $now);
     if ($guard['status'] === 'blocked') {
         return;
@@ -217,6 +220,12 @@ function telegram_handle_message(array $message): void
         return;
     }
 
+    if ($command === '/start' && $linkedUsers !== []) {
+        $names = implode(', ', array_map(static fn (array $user): string => '<b>' . telegram_escape(user_display_name($user)) . '</b>', $linkedUsers));
+        telegram_send_html($chatId, "Dieser Chat ist bereits mit {$names} verbunden.\n\n" . telegram_help_html(true), telegram_portal_markup());
+
+        return;
+    }
     if ($command === '/start' || $command === '/code') {
         $code = telegram_issue_code($chatId, (string) ($message['from']['first_name'] ?? ''));
         $linked = array_column(telegram_users_for_chat($chatId), 'username');
@@ -258,7 +267,14 @@ function telegram_handle_message(array $message): void
     }
 
     telegram_send_html($chatId, ($guard['warn'] ? "⚠️ Bitte schicke nur die Befehle unten. Bei weiteren ungültigen Nachrichten ignoriert der Bot diesen Chat vorübergehend.\n\n" : '')
-        . "<b>Tankradar</b>\n/current – aktuelle Preise deiner Favoriten (live)\n/stats – 7-Tage-Statistik deiner Favoriten\n/start – Code zum Verbinden mit dem Portal\n/stop – Verbindung trennen");
+        . telegram_help_html(telegram_users_for_chat($chatId) !== []));
+}
+
+/** Befehlsliste; verbundene Chats sehen /code statt /start. */
+function telegram_help_html(bool $linked): string
+{
+    return "<b>Befehle</b>\n/current – aktuelle Preise deiner Favoriten (live)\n/stats – 7-Tage-Statistik deiner Favoriten\n"
+        . ($linked ? "/code – Code, um ein weiteres Tankradar-Konto zu verbinden\n/stop – Verbindung trennen" : '/start – Code zum Verbinden mit dem Portal');
 }
 
 /** Befehle, die nicht als sinnlose Anfrage zählen. */
@@ -271,7 +287,7 @@ const TELEGRAM_COUNTED_COMMANDS = ['/start', '/code'];
 const TELEGRAM_COMMANDS = [
     ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten (live)'],
     ['command' => 'stats', 'description' => '7-Tage-Statistik deiner Favoriten'],
-    ['command' => 'start', 'description' => 'Code zum Verbinden mit Tankradar'],
+    ['command' => 'start', 'description' => 'Mit Tankradar verbinden bzw. Befehle anzeigen'],
     ['command' => 'stop', 'description' => 'Verbindung trennen'],
 ];
 
