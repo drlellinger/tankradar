@@ -218,4 +218,5 @@ require __DIR__ . '/webpush.php';
 require __DIR__ . '/notify.php';
 require __DIR__ . '/telegram-guard.php';
 require __DIR__ . '/telegram-auth.php';
+require __DIR__ . '/telegram-nearby.php';
 require __DIR__ . '/accounts.php';

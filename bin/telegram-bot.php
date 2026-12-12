@@ -71,7 +71,7 @@ while (true) {
             }
             try {
                 telegram_handle_message($update['message']);
-                bot_log('Nachricht von Chat ' . ($update['message']['chat']['id'] ?? '?') . ': ' . strtok((string) ($update['message']['text'] ?? ''), " \n"));
+                bot_log('Nachricht von Chat ' . ($update['message']['chat']['id'] ?? '?') . ': ' . (isset($update['message']['location']) ? '[Standort]' : strtok((string) ($update['message']['text'] ?? ''), " \n")));
             } catch (Throwable $exception) {
                 bot_log('Fehler bei Nachricht: ' . $exception->getMessage());
             }

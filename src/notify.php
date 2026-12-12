@@ -196,9 +196,13 @@ function telegram_handle_message(array $message): void
     // Spam-Schutz: Unbekanntes, Gruppen und das Anfordern von Codes zählen gegen das Limit.
     $now = time();
     // /start erzeugt nur in noch nicht verbundenen Chats einen Code; sonst zeigt es die Befehle.
-    $linkedUsers = $private && $command === '/start' ? telegram_users_for_chat($chatId) : [];
-    $counted = !$private || !in_array($command, TELEGRAM_KNOWN_COMMANDS, true)
-        || (in_array($command, TELEGRAM_COUNTED_COMMANDS, true) && !($command === '/start' && $linkedUsers !== []));
+    // Ein Standort zählt nur in verbundenen Chats als gültige Anfrage.
+    $location = $private ? telegram_message_location($message) : null;
+    $linkedUsers = $private && ($command === '/start' || $location !== null) ? telegram_users_for_chat($chatId) : [];
+    $counted = $location !== null
+        ? $linkedUsers === []
+        : !$private || !in_array($command, TELEGRAM_KNOWN_COMMANDS, true)
+            || (in_array($command, TELEGRAM_COUNTED_COMMANDS, true) && !($command === '/start' && $linkedUsers !== []));
     $guard = telegram_guard_hit($chatId, $counted, $now);
     if ($guard['status'] === 'blocked') {
         return;
@@ -207,6 +211,31 @@ function telegram_handle_message(array $message): void
         telegram_send_html($chatId, telegram_guard_block_notice($guard['until'], $now));
         if (function_exists('bot_log')) {
             bot_log('Chat ' . $chatId . ' gesperrt bis ' . date('d.m. H:i', $guard['until']) . '.');
+        }
+
+        return;
+    }
+    if ($location !== null) {
+        if ($linkedUsers === []) {
+            telegram_send_html($chatId, 'Schick mir deinen Standort, sobald dieser Chat mit deinem Tankradar-Konto verbunden ist. Dann zeige ich dir die günstigsten Tankstellen in der Nähe. Zum Verbinden: /start');
+
+            return;
+        }
+        try {
+            telegram_api('sendChatAction', ['chat_id' => $chatId, 'action' => 'find_location'], 5);
+        } catch (Throwable) {
+        }
+        foreach ($linkedUsers as $user) {
+            try {
+                [$header, $blocks] = telegram_nearby_message($user, $location[0], $location[1], $now);
+            } catch (Throwable) {
+                $header = '<b>Tankstellen in der Nähe</b>';
+                $blocks = ['Die Preise konnten gerade nicht abgerufen werden. Bitte versuche es gleich noch einmal.'];
+            }
+            if (count($linkedUsers) > 1) {
+                $header .= ' · ' . telegram_escape((string) $user['username']);
+            }
+            telegram_send_blocks($chatId, $header, $blocks, telegram_portal_markup());
         }
 
         return;
@@ -274,7 +303,9 @@ function telegram_handle_message(array $message): void
 function telegram_help_html(bool $linked): string
 {
     return "<b>Befehle</b>\n/current – aktuelle Preise deiner Favoriten\n/stats – 7-Tage-Statistik deiner Favoriten\n"
-        . ($linked ? "/code – Code, um ein weiteres Tankradar-Konto zu verbinden\n/stop – Verbindung trennen" : '/start – Code zum Verbinden mit dem Portal');
+        . ($linked
+            ? "/code – Code, um ein weiteres Tankradar-Konto zu verbinden\n/stop – Verbindung trennen\nStandort schicken – günstigste Tankstellen in der Nähe"
+            : '/start – Code zum Verbinden mit dem Portal');
 }
 
 /** Befehle, die nicht als sinnlose Anfrage zählen. */

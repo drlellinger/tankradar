@@ -91,7 +91,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
             <label>Kraftstoff<select name="summary_fuel" id="summary-fuel"><option value="">Alle</option><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select></label>
             <button class="secondary-button" type="submit">Speichern</button>
         </form>
-        <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung. Der Kraftstoff gilt auch für <code>/current</code> und <code>/stats</code> in Telegram.</p>
+        <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung. Der Kraftstoff gilt auch für <code>/current</code>, <code>/stats</code> und die Standortsuche in Telegram.</p>
     </dialog>
     <dialog id="settings-dialog" class="station-dialog alerts-dialog" aria-labelledby="settings-title">
         <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
