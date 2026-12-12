@@ -32,12 +32,6 @@ $retentionDays = (int) config_value('history_retention_days', 30);
     </details>
 
     <details class="help-section">
-        <summary>Preise lesen</summary>
-        <p>Preise werden wie an der Zapfsäule angezeigt: Die kleine hochgestellte Ziffer ist die dritte Nachkommastelle. <span class="help-example">1,75<sup class="price-sup">9</sup> €</span> bedeutet also 1,759 € pro Liter.</p>
-        <p>Tankstellen in Deutschland müssen Preisänderungen an die Markttransparenzstelle für Kraftstoffe melden. Tankradar bezieht diese Daten über den Dienst Tankerkönig. Es kann daher sein, dass eine ganz frische Änderung erst ein paar Minuten später auftaucht.</p>
-    </details>
-
-    <details class="help-section">
         <summary>Favoriten und Preisverlauf</summary>
         <p>Mit dem Stern <b>☆</b> markierst du eine Tankstelle als Favorit. Favoriten stehen oben in der Liste und werden im Hintergrund beobachtet: Tankradar zeichnet ab dann jede Preisänderung auf.</p>
         <p>In den Details einer Tankstelle siehst du den <b>Preisverlauf der letzten 7 Tage</b>. Fahre mit der Maus oder dem Finger über das Diagramm, um die Preise zu einem Zeitpunkt zu sehen. Unter <b>Werte als Tabelle</b> stehen Tief, Durchschnitt und Hoch.</p>
