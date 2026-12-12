@@ -812,6 +812,7 @@ async function openAlertsDialog() {
     setAlertsStatus('');
     document.querySelector('#worker-status').innerHTML = skeletonText(72);
     document.querySelector('#alerts-list').innerHTML = skeletonRows(2);
+    if (!currentSettings) setFieldsLoading(summaryFields, true);
     alertsDialog.showModal();
     try {
         const [settings, alerts] = await Promise.all([api('settings'), refreshAlertCount()]);
@@ -819,14 +820,17 @@ async function openAlertsDialog() {
         renderAlertsList(alerts);
     } catch (error) {
         setAlertsStatus(error.message, true);
+    } finally {
+        setFieldsLoading(summaryFields, false);
     }
 }
 
 /* Formularfelder, deren Wert vom Server kommt: bis zum Laden als Skeleton gesperrt */
-const settingsFields = ['#display-name', '#summary-time', '#summary-fuel'].map((selector) => document.querySelector(selector));
+const settingsFields = ['#display-name'].map((selector) => document.querySelector(selector));
+const summaryFields = ['#summary-time', '#summary-fuel'].map((selector) => document.querySelector(selector));
 
-function setSettingsFieldsLoading(loading) {
-    settingsFields.forEach((field) => {
+function setFieldsLoading(fields, loading) {
+    fields.forEach((field) => {
         field.classList.toggle('is-skeleton', loading);
         field.disabled = loading;
         field.toggleAttribute('aria-busy', loading);
@@ -841,7 +845,7 @@ async function openSettingsDialog() {
             document.querySelector(`#${channel}-state`).innerHTML = skeletonText(88, 60);
             document.querySelector(`#${channel}-actions`).innerHTML = skeletonPill();
         }
-        setSettingsFieldsLoading(true);
+        setFieldsLoading(settingsFields, true);
     }
     settingsDialog.showModal();
     try {
@@ -851,7 +855,7 @@ async function openSettingsDialog() {
     } catch (error) {
         setSettingsStatus(error.message, true);
     } finally {
-        setSettingsFieldsLoading(false);
+        setFieldsLoading(settingsFields, false);
     }
 }
 
@@ -926,9 +930,9 @@ document.querySelector('#summary-form').addEventListener('submit', async (event)
     event.preventDefault();
     try {
         applySettings(await api('settings', { method: 'POST', form: new FormData(event.target) }));
-        setSettingsStatus(currentSettings.summary_time ? `Zusammenfassung täglich um ${currentSettings.summary_time} Uhr.` : 'Tägliche Zusammenfassung ist aus.');
+        setAlertsStatus(currentSettings.summary_time ? `Zusammenfassung täglich um ${currentSettings.summary_time} Uhr.` : 'Tägliche Zusammenfassung ist aus.');
     } catch (error) {
-        setSettingsStatus(error.message, true);
+        setAlertsStatus(error.message, true);
     }
 });
 

@@ -84,6 +84,14 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
         <p id="worker-status" class="worker-status muted"></p>
         <div id="alerts-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
         <p class="muted hint">Neue Alarme legst du in der Detailansicht einer Tankstelle an. Benachrichtigungskanäle richtest du unter <button type="button" class="link-button" data-open="settings">Einstellungen</button> ein.</p>
+
+        <h3>Tägliche Zusammenfassung</h3>
+        <form id="summary-form" class="summary-form">
+            <label>Uhrzeit<input type="time" name="summary_time" id="summary-time"></label>
+            <label>Kraftstoff<select name="summary_fuel" id="summary-fuel"><option value="">Alle</option><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select></label>
+            <button class="secondary-button" type="submit">Speichern</button>
+        </form>
+        <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung. Der Kraftstoff gilt auch für <code>/current</code> und <code>/stats</code> in Telegram.</p>
     </dialog>
     <dialog id="settings-dialog" class="station-dialog alerts-dialog" aria-labelledby="settings-title">
         <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
@@ -107,14 +115,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
             <div class="channel-actions" id="push-actions"></div>
         </div>
         <button id="test-notification" class="secondary-button" type="button">Testnachricht senden</button>
-
-        <h3>Tägliche Zusammenfassung</h3>
-        <form id="summary-form" class="summary-form">
-            <label>Uhrzeit<input type="time" name="summary_time" id="summary-time"></label>
-            <label>Kraftstoff<select name="summary_fuel" id="summary-fuel"><option value="">Alle</option><option value="e5">Super E5</option><option value="e10">Super E10</option><option value="diesel">Diesel</option></select></label>
-            <button class="secondary-button" type="submit">Speichern</button>
-        </form>
-        <p class="muted hint">Enthält deine Favoriten und Alarm-Tankstellen. Leeres Feld = keine Zusammenfassung.</p>
 
         <h3>Passwort ändern</h3>
         <form id="password-form" class="stack password-form">

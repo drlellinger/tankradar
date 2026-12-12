@@ -72,7 +72,7 @@ $retentionDays = (int) config_value('history_retention_days', 30);
 
     <details class="help-section">
         <summary>Tägliche Zusammenfassung</summary>
-        <p>Unter <b>Menü → Einstellungen</b> kannst du eine Uhrzeit festlegen. Einmal am Tag, kurz nach dieser Uhrzeit, bekommst du dann eine Übersicht mit den aktuellen Preisen deiner Favoriten und Alarm-Tankstellen, wahlweise für alle Kraftstoffe oder nur einen. Lässt du die Uhrzeit leer, ist die Zusammenfassung aus.</p>
+        <p>Unter <b>Menü → Alarme</b> kannst du eine Uhrzeit festlegen. Einmal am Tag, kurz nach dieser Uhrzeit, bekommst du dann eine Übersicht mit den aktuellen Preisen deiner Favoriten und Alarm-Tankstellen, wahlweise für alle Kraftstoffe oder nur einen. Lässt du die Uhrzeit leer, ist die Zusammenfassung aus. Der gewählte Kraftstoff gilt auch für <code>/current</code> und <code>/stats</code> in Telegram.</p>
     </details>
 
     <details class="help-section">
