@@ -31,9 +31,31 @@ function setResultSummary(message) {
     document.querySelector('#result-summary').textContent = message;
 }
 
+/* Preise wie an der Zapfsäule: dritte Nachkommastelle hochgestellt, nicht gerundet (1,75⁹).
+   priceText() ist die Variante für reinen Text (aria-label, Eingabefelder): 1,759 € */
+function priceParts(price) {
+    const [euros, decimals] = (Math.round(Number(price) * 1000) / 1000).toFixed(3).split('.');
+    return { main: `${euros},${decimals.slice(0, 2)}`, sup: decimals.slice(2) };
+}
+
+function priceHtml(price) {
+    const { main, sup } = priceParts(price);
+    return `${main}<sup class="price-sup">${sup}</sup>`;
+}
+
+function priceText(price) {
+    const { main, sup } = priceParts(price);
+    return `${main}${sup} €`;
+}
+
+/* Für bereits escapten Server-Text (z. B. Alarmbeschreibung „E10 unter 1,699 €“) */
+function supPrices(html) {
+    return html.replace(/(\d+,\d\d)(\d)(?=\s?€)/g, '$1<sup class="price-sup">$2</sup>');
+}
+
 function priceLabel(price) {
     if (price === true) return 'verfügbar';
-    return price === null || price === undefined || price === false ? '–' : `${Number(price).toFixed(2)} € / l`;
+    return price === null || price === undefined || price === false ? '–' : `${priceHtml(price)} € / l`;
 }
 
 const fuelTypes = [
@@ -374,7 +396,7 @@ async function api(action, { method = 'GET', params = {}, form = null, json = nu
 }
 
 function formatEuro(price) {
-    return `${Number(price).toLocaleString('de-DE', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} €`;
+    return `${priceHtml(price)} €`;
 }
 
 function formatDateTime(timestamp) {
@@ -469,9 +491,9 @@ function renderHistoryChart(container, history) {
     endLabels.forEach((label, index) => {
         if (index > 0) label.y = Math.max(label.y, endLabels[index - 1].y + 13);
     });
-    const labels = endLabels.map((label) => `<text class="chart-end-label" x="${width - margin.right + 6}" y="${label.y + 4}">${label.price.toLocaleString('de-DE', { minimumFractionDigits: 3 })}</text>`).join('');
+    const labels = endLabels.map((label) => `<text class="chart-end-label" x="${width - margin.right + 6}" y="${label.y + 4}">${priceParts(label.price).main}<tspan class="chart-sup" dy="-4">${priceParts(label.price).sup}</tspan></text>`).join('');
 
-    const summary = fuels.map((fuel) => stats[fuel.key] ? `${fuel.label} zwischen ${formatEuro(stats[fuel.key].min)} und ${formatEuro(stats[fuel.key].max)}` : '').filter(Boolean).join(', ');
+    const summary = fuels.map((fuel) => stats[fuel.key] ? `${fuel.label} zwischen ${priceText(stats[fuel.key].min)} und ${priceText(stats[fuel.key].max)}` : '').filter(Boolean).join(', ');
     container.innerHTML = `<div class="chart-legend">${fuels.map((fuel) => `<span><i class="legend-swatch ${fuel.className}"></i>${fuel.label}</span>`).join('')}</div>`
         + `<div class="chart-frame"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Preisverlauf der letzten 7 Tage: ${escapeHtml(summary)}">${grid}${lines}${labels}`
         + `<g class="chart-hover" hidden><line class="chart-crosshair" y1="${margin.top}" y2="${height - margin.bottom}"/>${fuels.map((fuel) => `<circle class="chart-dot ${fuel.className}" r="4"/>`).join('')}</g>`
@@ -543,7 +565,7 @@ function renderStationAlerts(container, station, stationAlerts) {
     const fuels = offered.length ? offered : Object.keys(fuelNames);
     const suggestion = (fuel) => (Number(station[fuel]) > 0 ? Math.floor((Number(station[fuel]) - 0.03) * 100) / 100 + 0.009 : 1.699).toFixed(3);
 
-    container.innerHTML = `${stationAlerts.length ? `<ul class="alert-chips">${stationAlerts.map((alert) => `<li>${escapeHtml(alert.description)}${alert.enabled ? '' : ' · pausiert'}<button type="button" class="chip-remove" data-delete="${escapeHtml(alert.id)}" aria-label="Alarm löschen">×</button></li>`).join('')}</ul>` : ''}
+    container.innerHTML = `${stationAlerts.length ? `<ul class="alert-chips">${stationAlerts.map((alert) => `<li>${supPrices(escapeHtml(alert.description))}${alert.enabled ? '' : ' · pausiert'}<button type="button" class="chip-remove" data-delete="${escapeHtml(alert.id)}" aria-label="Alarm löschen">×</button></li>`).join('')}</ul>` : ''}
         <form class="alert-form">
             <label>Kraftstoff<select name="fuel">${fuels.map((fuel) => `<option value="${fuel}">${fuelNames[fuel]}</option>`).join('')}</select></label>
             <label>Regel<select name="type"><option value="below">Preis unter Grenze</option><option value="week_low">7-Tage-Tief erreicht</option><option value="under_avg">Unter 7-Tage-Schnitt</option></select></label>
@@ -626,7 +648,7 @@ function renderAlertsList(alerts) {
         else if (!alert.armed && alert.last_triggered_at) state = `Ausgelöst ${relativeTime(alert.last_triggered_at)}, wieder aktiv bei steigendem Preis`;
         else if (alert.last_price !== null && alert.last_target !== null) state = `Aktiv · aktuell ${formatEuro(alert.last_price)}, Schwelle ${formatEuro(alert.last_target)}`;
         else if (alert.last_price !== null) state = `Aktiv · aktuell ${formatEuro(alert.last_price)}, sammelt noch Verlaufsdaten`;
-        return `<article class="alert-row${alert.enabled ? '' : ' is-paused'}"><div><strong>${escapeHtml(alert.description)}</strong><p>${escapeHtml(alert.station_label)}</p><p class="muted">${escapeHtml(state)}</p></div>`
+        return `<article class="alert-row${alert.enabled ? '' : ' is-paused'}"><div><strong>${supPrices(escapeHtml(alert.description))}</strong><p>${escapeHtml(alert.station_label)}</p><p class="muted">${state}</p></div>`
             + `<div class="alert-actions"><button type="button" class="quiet-button" data-toggle="${escapeHtml(alert.id)}" data-enabled="${alert.enabled ? '0' : '1'}">${alert.enabled ? 'Pausieren' : 'Aktivieren'}</button>`
             + `<button type="button" class="quiet-button danger" data-remove="${escapeHtml(alert.id)}">Löschen</button></div></article>`;
     }).join('');
