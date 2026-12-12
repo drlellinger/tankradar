@@ -26,6 +26,41 @@ function setStatus(message, error = false) {
     statusElement.classList.toggle('is-error', error);
 }
 
+/* ---------- Toasts (kurze Rückmeldungen) ----------
+   Offene Modal-Dialoge liegen in der obersten Ebene und machen den Rest der Seite inaktiv.
+   Der Toast-Bereich hängt sich deshalb in den gerade offenen Dialog, sonst an <body>. */
+const toastRegion = document.createElement('div');
+toastRegion.className = 'toast-region';
+toastRegion.setAttribute('aria-live', 'polite');
+document.body.append(toastRegion);
+
+function toast(message, error = false) {
+    if (!message) return;
+    const host = [...document.querySelectorAll('dialog[open]')].find((dialog) => dialog.matches(':modal')) || document.body;
+    if (toastRegion.parentElement !== host) host.append(toastRegion);
+    const item = document.createElement('div');
+    item.className = `toast${error ? ' is-error' : ''}`;
+    item.setAttribute('role', error ? 'alert' : 'status');
+    item.innerHTML = `<span class="toast-icon" aria-hidden="true">${error ? '!' : '✓'}</span><span class="toast-text"></span><button type="button" class="toast-close" aria-label="Meldung schließen">×</button>`;
+    item.querySelector('.toast-text').textContent = message;
+    const remove = () => {
+        if (!item.isConnected || item.classList.contains('is-leaving')) return;
+        item.classList.add('is-leaving');
+        window.setTimeout(() => item.remove(), 200);
+    };
+    let timer = window.setTimeout(remove, error ? 8000 : 4000);
+    item.addEventListener('pointerenter', () => window.clearTimeout(timer));
+    item.addEventListener('pointerleave', () => { timer = window.setTimeout(remove, 2500); });
+    item.querySelector('.toast-close').addEventListener('click', remove);
+    toastRegion.append(item);
+    while (toastRegion.children.length > 3) toastRegion.firstElementChild.remove();
+}
+
+/* Schließt sich der Dialog, wandern noch sichtbare Toasts zurück auf die Seite. */
+document.querySelectorAll('dialog').forEach((dialog) => dialog.addEventListener('close', () => {
+    if (toastRegion.parentElement === dialog) document.body.append(toastRegion);
+}));
+
 /** Überzeile über der Überschrift: Ladezustand und Trefferzahl. */
 function setResultSummary(message) {
     document.querySelector('#result-summary').textContent = message;
@@ -357,7 +392,7 @@ saveHomeButton.addEventListener('click', async () => {
         locationSource = 'home';
         saveHomeButton.hidden = true;
         updateSearchSummary();
-        setStatus('Wohnort gespeichert.');
+        toast('Wohnort gespeichert. Beim nächsten Öffnen wird dort gesucht.');
     }
 });
 updateSearchSummary();
@@ -373,7 +408,6 @@ const chartFuels = [
     { key: 'diesel', label: 'Diesel', className: 'series-diesel' },
 ];
 const alertsDialog = document.querySelector('#alerts-dialog');
-const alertsStatus = document.querySelector('#alerts-status');
 let currentSettings = null;
 
 async function api(action, { method = 'GET', params = {}, form = null, json = null } = {}) {
@@ -612,14 +646,11 @@ function renderStationAlerts(container, station, stationAlerts) {
 const settingsDialog = document.querySelector('#settings-dialog');
 
 function setSettingsStatus(message, error = false) {
-    const element = document.querySelector('#settings-status');
-    element.textContent = message;
-    element.classList.toggle('is-error', error);
+    toast(message, error);
 }
 
 function setAlertsStatus(message, error = false) {
-    alertsStatus.textContent = message;
-    alertsStatus.classList.toggle('is-error', error);
+    toast(message, error);
 }
 
 async function refreshAlertCount() {
@@ -886,7 +917,7 @@ mainMenu.addEventListener('keydown', (event) => {
 document.querySelector('#test-notification').addEventListener('click', async () => {
     try {
         const result = await api('notify-test', { method: 'POST' });
-        setSettingsStatus(`Testnachricht an ${result.sent} Kanal/Kanäle gesendet.${result.errors.length ? ` Fehler: ${result.errors.join('; ')}` : ''}`, result.errors.length > 0);
+        setSettingsStatus(`Testnachricht an ${result.sent === 1 ? 'einen Kanal' : `${result.sent} Kanäle`} gesendet.${result.errors.length ? ` Fehler: ${result.errors.join('; ')}` : ''}`, result.errors.length > 0);
     } catch (error) {
         setSettingsStatus(error.message, true);
     }
@@ -910,16 +941,12 @@ refreshAlertCount();
 
 const adminDialog = document.querySelector('#admin-dialog');
 if (adminDialog) {
-    const adminStatus = document.querySelector('#admin-status');
     const shareBox = document.querySelector('#share-box');
     const shareUrl = document.querySelector('#share-url');
     const shareNative = document.querySelector('#share-native');
     let shareText = '';
 
-    const setAdminStatus = (message, error = false) => {
-        adminStatus.textContent = message;
-        adminStatus.classList.toggle('is-error', error);
-    };
+    const setAdminStatus = (message, error = false) => toast(message, error);
     const formatDate = (timestamp) => new Date(timestamp * 1000).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
     const formatDateTime = (timestamp) => new Date(timestamp * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 

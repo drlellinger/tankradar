@@ -84,7 +84,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
         <p id="worker-status" class="worker-status muted"></p>
         <div id="alerts-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
         <p class="muted hint">Neue Alarme legst du in der Detailansicht einer Tankstelle an. Benachrichtigungskanäle richtest du unter <button type="button" class="link-button" data-open="settings">Einstellungen</button> ein.</p>
-        <p id="alerts-status" class="status" role="status"></p>
     </dialog>
     <dialog id="settings-dialog" class="station-dialog alerts-dialog" aria-labelledby="settings-title">
         <button class="dialog-close" type="button" data-close aria-label="Schließen">×</button>
@@ -126,7 +125,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
             <button class="secondary-button" type="submit">Passwort ändern</button>
         </form>
         <p class="muted hint">Mindestens <?= PASSWORD_MIN_LENGTH ?> Zeichen. Andere Geräte werden danach abgemeldet.</p>
-        <p id="settings-status" class="status" role="status"></p>
     </dialog>
     <?php if (user_is_admin($user)): ?>
     <dialog id="admin-dialog" class="station-dialog alerts-dialog" aria-labelledby="admin-title">
@@ -150,7 +148,6 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
 
         <h3>Benutzer</h3>
         <div id="user-list" class="alerts-list"><p class="muted">Wird geladen …</p></div>
-        <p id="admin-status" class="status" role="status"></p>
     </dialog>
     <?php endif; ?>
     <?php require __DIR__ . '/src/help-dialog.php'; ?>
