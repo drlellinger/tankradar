@@ -11,4 +11,10 @@
 /data/worker-state.json
 /data/worker-status.json
 /data/worker.lock
+/data/invites.json
+/data/live-prices.json
+/data/rate-limits.json
+/data/telegram-bot.lock
+/data/telegram-codes.json
+/data/telegram-guard.json
 /.env

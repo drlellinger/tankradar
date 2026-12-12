@@ -43,6 +43,52 @@ function tankerkoenig_prices(array $stationIds): array
     return $result;
 }
 
+/** Wie lange ein Live-Abruf (z. B. für /current) wiederverwendet wird. */
+const LIVE_PRICES_MAX_AGE = 60;
+
+/**
+ * Aktuelle Preise auf Abruf: fragt Tankerkönig direkt, verwendet aber Ergebnisse, die
+ * jünger als LIVE_PRICES_MAX_AGE Sekunden sind, erneut – so lösen mehrere Befehle kurz
+ * hintereinander keine zusätzlichen Anfragen aus.
+ *
+ * @param list<string> $stationIds
+ * @return array{prices: array<string, array{status: string, e5: ?float, e10: ?float, diesel: ?float}>, fetched_at: int}
+ */
+function tankerkoenig_prices_live(array $stationIds, int $now): array
+{
+    $path = data_path('live-prices.json');
+    $cache = json_file_read($path, []);
+    $missing = array_values(array_filter($stationIds, static fn (string $id): bool => ($cache[$id]['t'] ?? 0) < $now - LIVE_PRICES_MAX_AGE));
+
+    if ($missing !== []) {
+        $fetched = tankerkoenig_prices($missing);
+        json_file_update($path, [], static function (array &$data) use ($fetched, $missing, $now): void {
+            foreach ($data as $id => $entry) {
+                if (($entry['t'] ?? 0) < $now - 3600) {
+                    unset($data[$id]);
+                }
+            }
+            foreach ($missing as $id) {
+                $data[$id] = ['t' => $now, 'price' => $fetched[$id] ?? null];
+            }
+        });
+        foreach ($missing as $id) {
+            $cache[$id] = ['t' => $now, 'price' => $fetched[$id] ?? null];
+        }
+    }
+
+    $prices = [];
+    $fetchedAt = $now;
+    foreach ($stationIds as $id) {
+        if (isset($cache[$id]['price'])) {
+            $prices[$id] = $cache[$id]['price'];
+            $fetchedAt = min($fetchedAt, (int) $cache[$id]['t']);
+        }
+    }
+
+    return ['prices' => $prices, 'fetched_at' => $fetchedAt];
+}
+
 function normalize_price(mixed $value): ?float
 {
     return is_numeric($value) && (float) $value > 0 ? round((float) $value, 3) : null;

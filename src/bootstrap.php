@@ -216,4 +216,5 @@ require __DIR__ . '/history.php';
 require __DIR__ . '/alerts.php';
 require __DIR__ . '/webpush.php';
 require __DIR__ . '/notify.php';
+require __DIR__ . '/telegram-guard.php';
 require __DIR__ . '/accounts.php';

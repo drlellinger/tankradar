@@ -181,21 +181,42 @@ function telegram_unlink_chat(string $chatId): int
 function telegram_handle_message(array $message): void
 {
     $chatId = (string) ($message['chat']['id'] ?? '');
-    $text = trim((string) ($message['text'] ?? ''));
-    if ($chatId === '' || $text === '') {
+    if ($chatId === '') {
         return;
     }
-    if (($message['chat']['type'] ?? '') !== 'private') {
+    $text = trim((string) ($message['text'] ?? ''));
+    $private = ($message['chat']['type'] ?? '') === 'private';
+    $command = $text === '' ? '' : strtolower((string) preg_replace('/@\w+$/', '', (string) strtok($text, " \n")));
+
+    // Spam-Schutz: Unbekanntes, Gruppen und das Anfordern von Codes zählen gegen das Limit.
+    $now = time();
+    $counted = !$private || !in_array($command, TELEGRAM_KNOWN_COMMANDS, true) || in_array($command, TELEGRAM_COUNTED_COMMANDS, true);
+    $guard = telegram_guard_hit($chatId, $counted, $now);
+    if ($guard['status'] === 'blocked') {
+        return;
+    }
+    if ($guard['status'] === 'new_block') {
+        telegram_send_html($chatId, telegram_guard_block_notice($guard['until'], $now));
+        if (function_exists('bot_log')) {
+            bot_log('Chat ' . $chatId . ' gesperrt bis ' . date('d.m. H:i', $guard['until']) . '.');
+        }
+
+        return;
+    }
+    if ($text === '') {
+        return;
+    }
+    if (!$private) {
         telegram_send_html($chatId, 'Tankradar funktioniert nur im privaten Chat mit dem Bot.');
 
         return;
     }
 
-    $command = strtolower((string) preg_replace('/@\w+$/', '', strtok($text, " \n")));
     if ($command === '/start' || $command === '/code') {
         $code = telegram_issue_code($chatId, (string) ($message['from']['first_name'] ?? ''));
         $linked = array_column(telegram_users_for_chat($chatId), 'username');
-        telegram_send_html($chatId, "Dein Tankradar-Code:\n\n<code>" . telegram_format_code($code) . "</code>\n\n"
+        telegram_send_html($chatId, ($guard['warn'] ? "⚠️ Du hast in kurzer Zeit viele Codes angefordert. Nutze den neuesten – bei weiteren Anfragen ignoriert der Bot diesen Chat vorübergehend.\n\n" : '')
+            . "Dein Tankradar-Code:\n\n<code>" . telegram_format_code($code) . "</code>\n\n"
             . 'Gib ihn im Portal unter <b>Menü → Einstellungen → Verknüpfungen</b> ein. Er ist ' . intdiv(TELEGRAM_CODE_TTL_SECONDS, 60) . ' Minuten gültig.'
             . ($linked !== [] ? "\n\nDieser Chat ist bereits verbunden mit: " . htmlspecialchars(implode(', ', $linked), ENT_NOQUOTES, 'UTF-8') . '.' : ''));
 
@@ -214,6 +235,12 @@ function telegram_handle_message(array $message): void
 
             return;
         }
+        if ($command === '/current') {
+            try {
+                telegram_api('sendChatAction', ['chat_id' => $chatId, 'action' => 'typing'], 5);
+            } catch (Throwable) {
+            }
+        }
         foreach ($users as $user) {
             [$header, $blocks] = $command === '/current' ? telegram_current_message($user, time()) : telegram_stats_message($user, time());
             if (count($users) > 1) {
@@ -225,12 +252,19 @@ function telegram_handle_message(array $message): void
         return;
     }
 
-    telegram_send_html($chatId, "<b>Tankradar</b>\n/current – aktuelle Preise deiner Favoriten\n/stats – 7-Tage-Statistik deiner Favoriten\n/start – Code zum Verbinden mit dem Portal\n/stop – Verbindung trennen");
+    telegram_send_html($chatId, ($guard['warn'] ? "⚠️ Bitte schicke nur die Befehle unten. Bei weiteren ungültigen Nachrichten ignoriert der Bot diesen Chat vorübergehend.\n\n" : '')
+        . "<b>Tankradar</b>\n/current – aktuelle Preise deiner Favoriten (live)\n/stats – 7-Tage-Statistik deiner Favoriten\n/start – Code zum Verbinden mit dem Portal\n/stop – Verbindung trennen");
 }
+
+/** Befehle, die nicht als sinnlose Anfrage zählen. */
+const TELEGRAM_KNOWN_COMMANDS = ['/start', '/code', '/stop', '/current', '/stats', '/help', '/hilfe'];
+
+/** Gültige Befehle, die trotzdem gegen das Spam-Limit zählen (jeder erzeugt einen neuen Code). */
+const TELEGRAM_COUNTED_COMMANDS = ['/start', '/code'];
 
 /** Befehle für das Telegram-Menü (setMyCommands). */
 const TELEGRAM_COMMANDS = [
-    ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten'],
+    ['command' => 'current', 'description' => 'Aktuelle Preise deiner Favoriten (live)'],
     ['command' => 'stats', 'description' => '7-Tage-Statistik deiner Favoriten'],
     ['command' => 'start', 'description' => 'Code zum Verbinden mit Tankradar'],
     ['command' => 'stop', 'description' => 'Verbindung trennen'],
@@ -269,14 +303,14 @@ function telegram_send_blocks(string $chatId, string $header, array $blocks): vo
  * Favoriten eines Benutzers mit ihrer aufgezeichneten Historie. Der Worker schreibt jeden
  * Preiswechsel mit; der letzte Eintrag ist also der aktuell gültige Preis.
  *
- * @return list<array{label: string, entries: list<array>, current: ?array}>
+ * @return list<array{id: string, label: string, entries: list<array>, current: ?array}>
  */
 function telegram_favorites(array $user): array
 {
     $favorites = [];
     foreach (array_unique(array_filter($user['favorites'] ?? [], static fn (mixed $id): bool => is_string($id) && valid_station_id($id))) as $stationId) {
         $entries = history_entries($stationId);
-        $favorites[] = ['label' => station_label($stationId), 'entries' => $entries, 'current' => $entries === [] ? null : $entries[count($entries) - 1]];
+        $favorites[] = ['id' => $stationId, 'label' => station_label($stationId), 'entries' => $entries, 'current' => $entries === [] ? null : $entries[count($entries) - 1]];
     }
 
     return $favorites;
@@ -303,12 +337,35 @@ function telegram_current_message(array $user, int $now): array
         return ['<b>Aktuelle Preise</b>', [telegram_no_favorites()]];
     }
 
+    // Live bei Tankerkönig abfragen; schlägt das fehl, gilt der zuletzt aufgezeichnete Stand.
+    $live = null;
+    try {
+        $live = tankerkoenig_prices_live(array_column($favorites, 'id'), $now);
+    } catch (Throwable) {
+        $live = null;
+    }
+
     $fuels = user_fuels($user);
     $rows = [];
     foreach ($favorites as $favorite) {
+        $current = $favorite['current'];
+        $closed = false;
+        $livePrice = $live['prices'][$favorite['id']] ?? null;
+        if ($livePrice !== null) {
+            $closed = $livePrice['status'] !== 'open';
+            if (!$closed) {
+                $current = $livePrice;
+                // Der Abruf ergänzt gleich die Historie (nur bei Änderung wird geschrieben).
+                try {
+                    history_append($favorite['id'], $livePrice, $live['fetched_at']);
+                } catch (Throwable) {
+                }
+            }
+        }
+
         $lines = [];
-        foreach ($fuels as $fuel) {
-            $price = $favorite['current'][$fuel] ?? null;
+        foreach ($closed ? [] : $fuels as $fuel) {
+            $price = $current[$fuel] ?? null;
             if ($price === null) {
                 continue;
             }
@@ -317,16 +374,26 @@ function telegram_current_message(array $user, int $now): array
             $lines[] = (count($fuels) > 1 ? FUEL_LABELS[$fuel] . ': ' : '') . '<b>' . format_price($price) . '</b>' . ($isLow ? ' · 7-Tage-Tief' : '');
         }
         $rows[] = [
-            'sort' => $favorite['current'][$fuels[0]] ?? PHP_FLOAT_MAX,
+            'sort' => $closed ? PHP_FLOAT_MAX : ($current[$fuels[0]] ?? PHP_FLOAT_MAX),
             'text' => '<b>' . telegram_escape($favorite['label']) . "</b>\n"
-                . ($lines === [] ? 'Noch keine Preise aufgezeichnet.' : implode("\n", $lines)),
+                . ($closed ? 'Geschlossen' : ($lines === [] ? 'Keine Preise verfügbar.' : implode("\n", $lines))),
         ];
     }
     usort($rows, static fn (array $first, array $second): int => $first['sort'] <=> $second['sort']);
 
-    $lastRun = (int) (json_file_read(data_path('worker-status.json'), [])['last_run_at'] ?? 0);
-    $header = '<b>Aktuelle Preise' . (count($fuels) === 1 ? ' ' . FUEL_LABELS[$fuels[0]] : '') . '</b>'
-        . ($lastRun > 0 ? "\nStand: " . date(date('Y-m-d', $lastRun) === date('Y-m-d', $now) ? 'H:i' : 'd.m. H:i', $lastRun) . ' Uhr' : '');
+    $time = static fn (int $timestamp): string => date(date('Y-m-d', $timestamp) === date('Y-m-d', $now) ? 'H:i' : 'd.m. H:i', $timestamp) . ' Uhr';
+    $header = '<b>Aktuelle Preise' . (count($fuels) === 1 ? ' ' . FUEL_LABELS[$fuels[0]] : '') . '</b>';
+    if ($live !== null) {
+        $header .= "\nStand: " . $time($live['fetched_at']);
+    } else {
+        // Zeitpunkt des jüngsten aufgezeichneten Preises (Worker oder früheres /current).
+        $recorded = 0;
+        foreach ($favorites as $favorite) {
+            $recorded = max($recorded, (int) ($favorite['current']['t'] ?? 0));
+        }
+        $header .= "\n<i>Live-Abruf gerade nicht möglich – zuletzt aufgezeichneter Stand"
+            . ($recorded > 0 ? ' von ' . $time($recorded) : '') . '.</i>';
+    }
 
     return [$header, array_column($rows, 'text')];
 }
