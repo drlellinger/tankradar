@@ -66,6 +66,12 @@ $retentionDays = (int) config_value('history_retention_days', 30);
             <li>Der Bot antwortet mit einem Code wie <code>ABCD-EFGH</code>. Er ist 15 Minuten gültig.</li>
             <li>Gib den Code in den Einstellungen ein und tippe auf <b>Verbinden</b>.</li>
         </ol>
+        <?php if (telegram_mini_app_enabled() && telegram_mini_app_url() !== null): ?>
+        <p>Danach kannst du Tankradar auch direkt in Telegram öffnen: über den Menü-Button links neben dem Eingabefeld im Chat oder über <b>In Tankradar öffnen</b> unter einer Nachricht des Bots. Du bist dort automatisch angemeldet, ganz ohne Passwort.</p>
+        <?php endif; ?>
+        <?php if (telegram_login_widget_enabled()): ?>
+        <p>Auch auf der Anmeldeseite kommst du mit <b>Mit Telegram anmelden</b> ohne Passwort hinein.</p>
+        <?php endif; ?>
         <p><b>Push</b> gilt immer nur für das Gerät und den Browser, auf dem du es aktivierst. Auf dem iPhone oder iPad musst du Tankradar dafür zuerst über <b>Teilen → Zum Home-Bildschirm</b> hinzufügen und von dort öffnen.</p>
         <p>Mit <b>Testnachricht senden</b> prüfst du, ob alles ankommt. Nachrichten gehen immer an alle verbundenen Kanäle.</p>
     </details>

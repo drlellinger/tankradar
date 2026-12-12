@@ -41,6 +41,11 @@ while ($botName === null) {
         telegram_state_update(['bot_username' => $botName]);
         telegram_api('setMyCommands', ['commands' => TELEGRAM_COMMANDS]);
         bot_log('Bot @' . $botName . ' gestartet.');
+        try {
+            bot_log(telegram_sync_menu_button());
+        } catch (Throwable $exception) {
+            bot_log('Menü-Button konnte nicht gesetzt werden: ' . $exception->getMessage());
+        }
     } catch (Throwable $exception) {
         bot_log('Start fehlgeschlagen: ' . $exception->getMessage() . " – neuer Versuch in {$backoff}s.");
         sleep($backoff);

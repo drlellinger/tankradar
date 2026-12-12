@@ -8,7 +8,8 @@ return [
     'overpass_url' => 'https://overpass-api.de/api/interpreter',
     'cache_ttl_seconds' => 300,
     'session_name' => 'tankradar_session',
-    // Öffentliche Adresse für Einladungs- und Reset-Links (optional, sonst aus der Anfrage ermittelt)
+    // Öffentliche Adresse für Einladungs- und Reset-Links (optional, sonst aus der Anfrage ermittelt).
+    // Mit https:// auch Voraussetzung für die Telegram-Mini-App.
     // 'base_url' => 'https://tankradar.example.org/',
 
     // Icons: Pfad relativ zum Webroot oder absolute URL (PNG, SVG, ICO oder WebP).
@@ -24,6 +25,8 @@ return [
 
     // Telegram: Bot bei @BotFather anlegen und Token eintragen; bin/telegram-bot.php muss dauerhaft laufen.
     'telegram_bot_token' => '',
+    'telegram_mini_app' => true,       // Menü-Button im Bot öffnet Tankradar in Telegram, Anmeldung automatisch (braucht base_url mit https://)
+    'telegram_login_widget' => false,  // Button „Mit Telegram anmelden“ auf der Anmeldeseite (Domain bei @BotFather mit /setdomain hinterlegen)
 
     // Web Push: Kontaktadresse für die Push-Dienste (Pflichtangabe nach RFC 8292).
     'push_subject' => 'mailto:admin@example.org',

@@ -236,3 +236,17 @@ input.is-skeleton::-webkit-calendar-picker-indicator { opacity: 0; }
 }
 @media (max-width: 520px) { .toast-region { right: 1rem; left: 1rem; width: auto; justify-items: stretch; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.is-leaving { transition: none; } }
+
+/* Anmeldung über Telegram */
+.telegram-login-status { margin: 1rem 0 0; padding: .7rem .85rem; color: #075d67; font-size: .9rem; background: rgba(8,127,140,.08); border-radius: 12px; }
+.telegram-login-status.error { color: #b42318; background: rgba(180,35,24,.08); }
+.telegram-login { display: grid; justify-items: center; gap: .75rem; margin-top: 1.25rem; }
+.telegram-login .hint { text-align: center; }
+.auth-divider { display: flex; align-items: center; gap: .75rem; width: 100%; color: #667481; font-size: .8rem; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid #e2e8ec; }
+.is-telegram .telegram-login { display: none; }
+@media (prefers-color-scheme: dark) {
+	.telegram-login-status { color: #b8f0f0; background: rgba(111,214,220,.1); }
+	.telegram-login-status.error { color: #ffb4ab; background: rgba(255,180,171,.1); }
+	.auth-divider { color: #aab9c2; }.auth-divider::before, .auth-divider::after { border-top-color: #354751; }
+}

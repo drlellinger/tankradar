@@ -40,15 +40,20 @@ function telegram_api(string $method, array $params = [], int $timeout = 15): mi
     return $decoded['result'] ?? null;
 }
 
-function telegram_send(string $chatId, string $title, string $body): void
+function telegram_send(string $chatId, string $title, string $body, ?array $markup = null): void
 {
     $html = '<b>' . htmlspecialchars($title, ENT_NOQUOTES, 'UTF-8') . "</b>\n" . htmlspecialchars($body, ENT_NOQUOTES, 'UTF-8');
-    telegram_send_html($chatId, $html);
+    telegram_send_html($chatId, $html, $markup);
 }
 
-function telegram_send_html(string $chatId, string $html): void
+/** @param array|null $markup z. B. telegram_portal_markup() für den Button „In Tankradar öffnen“ */
+function telegram_send_html(string $chatId, string $html, ?array $markup = null): void
 {
-    telegram_api('sendMessage', ['chat_id' => $chatId, 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true]);
+    $params = ['chat_id' => $chatId, 'text' => $html, 'parse_mode' => 'HTML', 'disable_web_page_preview' => true];
+    if ($markup !== null) {
+        $params['reply_markup'] = $markup;
+    }
+    telegram_api('sendMessage', $params);
 }
 
 function telegram_state(): array
@@ -246,7 +251,7 @@ function telegram_handle_message(array $message): void
             if (count($users) > 1) {
                 $header .= ' · ' . telegram_escape((string) $user['username']);
             }
-            telegram_send_blocks($chatId, $header, $blocks);
+            telegram_send_blocks($chatId, $header, $blocks, telegram_portal_markup());
         }
 
         return;
@@ -285,7 +290,7 @@ function telegram_users_for_chat(string $chatId): array
 }
 
 /** Schickt Kopfzeile und Blöcke; wird die Nachricht zu lang, auf mehrere aufgeteilt. */
-function telegram_send_blocks(string $chatId, string $header, array $blocks): void
+function telegram_send_blocks(string $chatId, string $header, array $blocks, ?array $markup = null): void
 {
     $message = $header;
     foreach ($blocks as $block) {
@@ -296,7 +301,7 @@ function telegram_send_blocks(string $chatId, string $header, array $blocks): vo
         }
         $message .= "\n\n" . $block;
     }
-    telegram_send_html($chatId, $message);
+    telegram_send_html($chatId, $message, $markup);
 }
 
 /**
@@ -469,7 +474,7 @@ function notify_user(array $user, array $message): array
 
     if (!empty($user['telegram_chat_id']) && telegram_configured()) {
         try {
-            telegram_send((string) $user['telegram_chat_id'], $message['title'], $message['body']);
+            telegram_send((string) $user['telegram_chat_id'], $message['title'], $message['body'], telegram_portal_markup());
             $sent++;
         } catch (Throwable $exception) {
             $errors[] = $exception->getMessage();

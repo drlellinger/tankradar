@@ -30,5 +30,7 @@ return [
 
     'telegram_bot_token' => $env('TELEGRAM_BOT_TOKEN', ''),
     'telegram_api_url' => $env('TELEGRAM_API_URL'),
+    'telegram_mini_app' => $env('TELEGRAM_MINI_APP', 'true'),
+    'telegram_login_widget' => $env('TELEGRAM_LOGIN_WIDGET', 'false'),
     'push_subject' => $env('PUSH_SUBJECT', 'mailto:admin@example.org'),
 ];

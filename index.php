@@ -33,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = $exception->getMessage();
     }
 }
+
+// Anmeldung über Telegram: automatisch in der Mini-App, optional per Login-Widget.
+$telegramMiniApp = telegram_mini_app_enabled();
+$telegramWidgetBot = telegram_login_widget_enabled() ? telegram_bot_username() : null;
 ?>
 <!doctype html>
 <html lang="de">
@@ -43,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?= icon_links() ?>
     <link rel="stylesheet" href="<?= asset_url('assets/app.css') ?>">
 </head>
-<body class="auth-page">
+<body class="auth-page"<?= $telegramMiniApp ? ' data-telegram-mini-app' : '' ?>>
     <main class="auth-card" aria-labelledby="login-title">
         <img class="auth-logo" src="<?= logo_url() ?>" alt="" width="72" height="72">
         <h1 id="login-title">Tankradar</h1>
@@ -55,6 +59,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label>Passwort<input type="password" name="password" autocomplete="current-password" required></label>
             <button class="primary-button" type="submit">Anmelden</button>
         </form>
+        <?php if ($telegramMiniApp || $telegramWidgetBot !== null): ?>
+        <p id="telegram-login-status" class="telegram-login-status" role="status" hidden></p>
+        <?php endif; ?>
+        <?php if ($telegramWidgetBot !== null): ?>
+        <div class="telegram-login">
+            <span class="auth-divider">oder</span>
+            <script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="<?= htmlspecialchars($telegramWidgetBot, ENT_QUOTES, 'UTF-8') ?>" data-size="large" data-radius="11" data-userpic="false" data-onauth="onTelegramAuth(user)"></script>
+            <p class="muted hint">Funktioniert, sobald Telegram in deinem Konto verbunden ist.</p>
+        </div>
+        <?php endif; ?>
     </main>
+    <?php if ($telegramMiniApp || $telegramWidgetBot !== null): ?>
+    <script src="<?= asset_url('assets/telegram-login.js') ?>"></script>
+    <?php endif; ?>
 </body>
 </html>

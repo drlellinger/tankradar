@@ -372,7 +372,8 @@ try {
             }
             $chatId = telegram_redeem_code($userId, (string) ($_POST['code'] ?? ''));
             try {
-                telegram_send($chatId, 'Hallo ' . user_display_name($user) . '!', 'Tankradar ist verbunden. Ab jetzt bekommst du hier deine Preisalarme. Mit /stop trennst du die Verbindung.');
+                telegram_send($chatId, 'Hallo ' . user_display_name($user) . '!', 'Tankradar ist verbunden. Ab jetzt bekommst du hier deine Preisalarme. Mit /stop trennst du die Verbindung.'
+                    . (telegram_portal_markup() !== null ? ' Über den Menü-Button unten links öffnest du Tankradar direkt in Telegram, ohne Passwort.' : ''), telegram_portal_markup());
             } catch (Throwable) {
                 // Verknüpfung gilt trotzdem; Versandfehler zeigt die Testnachricht.
             }
