@@ -1037,3 +1037,19 @@ if (adminDialog) {
     });
     adminDialog.querySelector('[data-close]').addEventListener('click', () => adminDialog.close());
 }
+
+/* Klick auf den abgedunkelten Hintergrund schließt den Dialog. Nur wenn der Klick dort
+   auch begonnen hat, damit ein Markieren von Text im Dialog ihn nicht versehentlich schließt. */
+document.querySelectorAll('dialog').forEach((dialog) => {
+    const outside = (event) => {
+        if (event.target !== dialog) return false;
+        const rect = dialog.getBoundingClientRect();
+        return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    };
+    let startedOutside = false;
+    dialog.addEventListener('pointerdown', (event) => { startedOutside = outside(event); });
+    dialog.addEventListener('click', (event) => {
+        if (startedOutside && outside(event)) dialog.close();
+        startedOutside = false;
+    });
+});
