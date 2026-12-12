@@ -131,7 +131,7 @@ Die Detailansicht zeigt den Verlauf der letzten 7 Tage für beobachtete Tankstel
 
    Aktivieren mit `sudo systemctl daemon-reload && sudo systemctl enable --now tankradar-bot`, Ausgabe mit `journalctl -u tankradar-bot -f`.
 
-3. Verbinden: `/start` an den Bot schicken. Er antwortet mit einem Code (`ABCD-EFGH`, 15 Minuten gültig), den du im Portal unter „Alarme → Telegram“ eingibst. `/stop` im Chat trennt die Verbindung wieder.
+3. Verbinden: `/start` an den Bot schicken. Er antwortet mit einem Code (`ABCD-EFGH`, 15 Minuten gültig), den du im Portal unter „Menü → Einstellungen → Verknüpfungen“ eingibst. `/stop` im Chat trennt die Verbindung wieder.
 4. Abfragen im Chat: `/current` zeigt die aktuellen Preise deiner Favoriten (günstigste zuerst, mit Hinweis auf ein 7-Tage-Tief), `/stats` die 7-Tage-Statistik je Favorit (Durchschnitt, Tiefst- und Höchstpreis, aktueller Preis im Vergleich zum Schnitt). Ist in den Einstellungen ein Kraftstoff für die Tagesübersicht gewählt, zeigen beide nur diesen. Die Preise stammen aus der Historie, die der Worker aufzeichnet.
 
 Für den Bot darf kein Webhook gesetzt sein, und pro Token darf nur ein Bot-Prozess laufen. Ein zweiter, z. B. eine weitere Installation mit demselben Token, führt zu Konflikten.

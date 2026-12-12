@@ -829,6 +829,10 @@ settingsDialog.querySelector('[data-close]').addEventListener('click', () => set
 document.querySelectorAll('[data-open="alerts"]').forEach((button) => button.addEventListener('click', openAlertsDialog));
 document.querySelectorAll('[data-open="settings"]').forEach((button) => button.addEventListener('click', openSettingsDialog));
 
+const helpDialog = document.querySelector('#help-dialog');
+document.querySelector('[data-open="help"]').addEventListener('click', () => helpDialog.showModal());
+helpDialog.querySelector('[data-close]').addEventListener('click', () => helpDialog.close());
+
 document.querySelector('#profile-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     try {

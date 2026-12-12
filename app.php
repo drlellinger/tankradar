@@ -35,6 +35,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
                 <button type="button" data-open="alerts">Alarme<span id="menu-alerts-count" class="count-badge" hidden></span></button>
                 <button type="button" data-open="settings">Einstellungen</button>
                 <?php if (user_is_admin($user)): ?><button type="button" data-open="admin">Verwaltung</button><?php endif; ?>
+                <button type="button" data-open="help">Hilfe</button>
                 <hr>
                 <a href="logout.php">Abmelden</a>
             </nav>
@@ -152,6 +153,7 @@ $escape = static fn (string $value): string => htmlspecialchars($value, ENT_QUOT
         <p id="admin-status" class="status" role="status"></p>
     </dialog>
     <?php endif; ?>
+    <?php require __DIR__ . '/src/help-dialog.php'; ?>
     <script>window.TANKRADAR_CONFIG = <?= json_encode(['tileUrl' => $config['tile_url'], 'tileAttribution' => $config['tile_attribution'], 'favorites' => $user['favorites'] ?? [], 'home' => $user['home'] ?? null], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;</script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="<?= asset_url('assets/app.js') ?>"></script>
