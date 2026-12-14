@@ -171,9 +171,9 @@ final class NotifyTest extends TestCase
 
         [$header, $blocks] = telegram_current_message(['favorites' => ['station-a'], 'summary_fuel' => 'e5'], $now);
 
-        self::assertStringEndsWith("\n<i>Darunter: gestern und Ø der letzten Tage, jeweils zur selben Uhrzeit.</i>", $header);
+        self::assertStringNotContainsString('Darunter', $header);
         // Erst seit drei Tagen aufgezeichnet: Ø über drei Tage = (1,80 + 1,76 + 1,78) / 3.
-        self::assertSame("<b>Tankstelle station-</b>\n<b>1,750 €</b> · 7-Tage-Tief\n<i>gestern 1,780 · Ø 3 Tage 1,780</i>", $blocks[0]);
+        self::assertSame("<b>Tankstelle station-</b>\n<b>1,750 €</b> · 7-Tage-Tief\n<i>gestern 1,780 € · Ø 3 Tage 1,780 €</i>", $blocks[0]);
     }
 
     public function testCurrentMessageFallsBackToRecordedPricesWhenTankerkoenigIsDown(): void

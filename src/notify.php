@@ -412,7 +412,6 @@ function telegram_current_message(array $user, int $now): array
 
     $fuels = user_fuels($user);
     $rows = [];
-    $hasReference = false;
     foreach ($favorites as $favorite) {
         $current = $favorite['current'];
         $closed = false;
@@ -441,7 +440,6 @@ function telegram_current_message(array $user, int $now): array
             $reference = telegram_same_time_line($favorite['entries'], $fuel, $now);
             if ($reference !== null) {
                 $line .= "\n<i>" . $reference . '</i>';
-                $hasReference = true;
             }
             $lines[] = $line;
         }
@@ -466,27 +464,23 @@ function telegram_current_message(array $user, int $now): array
         $header .= "\n<i>Live-Abruf gerade nicht möglich – zuletzt aufgezeichneter Stand"
             . ($recorded > 0 ? ' von ' . $time($recorded) : '') . '.</i>';
     }
-    if ($hasReference) {
-        $header .= "\n<i>Darunter: gestern und Ø der letzten Tage, jeweils zur selben Uhrzeit.</i>";
-    }
 
     return [$header, array_column($rows, 'text')];
 }
 
 /**
- * Vergleichszeile für /current, z. B. „gestern 1,819 · Ø 7 Tage 1,805“; null ohne Daten.
+ * Vergleichszeile für /current, z. B. „gestern 1,819 € · Ø 7 Tage 1,805 €“; null ohne Daten.
  * Der Durchschnitt erscheint erst ab zwei Tagen, sonst wäre er nur der Vortageswert.
  */
 function telegram_same_time_line(array $entries, string $fuel, int $now): ?string
 {
     $reference = history_same_time($entries, $fuel, $now);
-    $number = static fn (float $price): string => number_format($price, 3, ',', '.');
     $parts = [];
     if ($reference['yesterday'] !== null) {
-        $parts[] = 'gestern ' . $number($reference['yesterday']);
+        $parts[] = 'gestern ' . format_price($reference['yesterday']);
     }
     if ($reference['avg'] !== null && $reference['days'] >= 2) {
-        $parts[] = 'Ø ' . $reference['days'] . ' Tage ' . $number($reference['avg']);
+        $parts[] = 'Ø ' . $reference['days'] . ' Tage ' . format_price($reference['avg']);
     }
 
     return $parts === [] ? null : implode(' · ', $parts);

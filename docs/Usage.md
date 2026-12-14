@@ -89,7 +89,7 @@ Unter „Push auf diesem Gerät“ auf „Aktivieren“ tippen und die Benachric
 
 ### Befehle im Detail
 
-- **`/current`** fragt die Preise live bei Tankerkönig ab, die günstigste Tankstelle zuerst, mit Hinweis auf ein 7-Tage-Tief. Unter jedem Preis stehen zum Vergleich der Preis von gestern und der Durchschnitt der letzten 7 Tage, jeweils zur selben Uhrzeit (z. B. „gestern 1,819 · Ø 7 Tage 1,805“). Ein Ergebnis wird 60 Sekunden lang wiederverwendet, damit mehrfaches Tippen keine Flut von Anfragen erzeugt. Ist Tankerkönig nicht erreichbar, zeigt der Bot den zuletzt aufgezeichneten Stand.
+- **`/current`** fragt die Preise live bei Tankerkönig ab, die günstigste Tankstelle zuerst, mit Hinweis auf ein 7-Tage-Tief. Unter jedem Preis stehen zum Vergleich der Preis von gestern und der Durchschnitt der letzten 7 Tage, jeweils zur selben Uhrzeit (z. B. „gestern 1,819 € · Ø 7 Tage 1,805 €“). Ein Ergebnis wird 60 Sekunden lang wiederverwendet, damit mehrfaches Tippen keine Flut von Anfragen erzeugt. Ist Tankerkönig nicht erreichbar, zeigt der Bot den zuletzt aufgezeichneten Stand.
 - **`/stats`** zeigt je Favorit Durchschnitt, Tiefst- und Höchstpreis der letzten 7 Tage und wie der aktuelle Preis zum Schnitt steht.
 - Ist ein Kraftstoff für die [tägliche Zusammenfassung](#tägliche-zusammenfassung) gewählt, zeigen beide nur diesen.
 - **Standort:** Schickst du deinen Standort (Büroklammer → Standort), antwortet der Bot mit den 5 günstigsten geöffneten Tankstellen für deine Spritsorte, jeweils mit Entfernung und Routenlink. Ohne gewählte Sorte sortiert er nach E5 und zeigt alle Preise. Gesucht wird im Umkreis von 5 km, bei weniger als 3 Treffern in 10 bzw. 25 km. Der Standort wird nicht gespeichert.
