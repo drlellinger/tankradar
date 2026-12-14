@@ -62,6 +62,41 @@ final class HistoryTest extends TestCase
         self::assertNull(history_stats([], 'e5', 0, 7200));
     }
 
+    public function testHistoryPriceAtReturnsPriceValidAtTime(): void
+    {
+        $entries = [self::entry(100, 1.80), self::entry(200, null), self::entry(300, 1.70)];
+
+        self::assertNull(history_price_at($entries, 'e5', 50), 'vor der ersten Aufzeichnung');
+        self::assertSame(1.80, history_price_at($entries, 'e5', 100));
+        self::assertSame(1.80, history_price_at($entries, 'e5', 199));
+        self::assertNull(history_price_at($entries, 'e5', 250), 'Preis zwischenzeitlich unbekannt');
+        self::assertSame(1.70, history_price_at($entries, 'e5', 1000));
+    }
+
+    public function testHistorySameTimeComparesWithEarlierDaysAtSameClockTime(): void
+    {
+        $now = mktime(14, 0, 0, 6, 15, 2026);
+        $entries = [];
+        // Tag -7 bis -1 jeweils von 13:00 bis 15:00 ein Tagespreis, sonst 2,00 €.
+        foreach ([7 => 1.70, 6 => 1.72, 5 => 1.74, 4 => 1.76, 3 => 1.78, 2 => 1.80, 1 => 1.82] as $day => $price) {
+            $entries[] = self::entry(mktime(13, 0, 0, 6, 15 - $day, 2026), $price);
+            $entries[] = self::entry(mktime(15, 0, 0, 6, 15 - $day, 2026), 2.00);
+        }
+
+        self::assertSame(['yesterday' => 1.82, 'avg' => 1.76, 'days' => 7], history_same_time($entries, 'e5', $now));
+        self::assertSame(['yesterday' => 1.82, 'avg' => 1.81, 'days' => 2], history_same_time(array_slice($entries, 10), 'e5', $now), 'nur zwei Tage aufgezeichnet');
+        self::assertSame(['yesterday' => null, 'avg' => null, 'days' => 0], history_same_time($entries, 'e10', $now));
+    }
+
+    public function testHistorySameTimeKeepsClockTimeAcrossDaylightSavingChange(): void
+    {
+        // In der Nacht zum 29.03.2026 beginnt die Sommerzeit: der Vortag hat nur 23 Stunden.
+        $now = mktime(12, 0, 0, 3, 29, 2026);
+        $entries = [self::entry(mktime(11, 30, 0, 3, 28, 2026), 1.70), self::entry(mktime(12, 30, 0, 3, 28, 2026), 1.90)];
+
+        self::assertSame(1.70, history_same_time($entries, 'e5', $now)['yesterday'], '12:00 Uhr am Vortag, nicht 11:00 Uhr');
+    }
+
     public function testHistoryAppendWritesOnlyChanges(): void
     {
         self::assertTrue(history_append(self::STATION, ['e5' => 1.799, 'e10' => 1.739, 'diesel' => 1.659], 1000));

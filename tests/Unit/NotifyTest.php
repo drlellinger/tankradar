@@ -158,7 +158,22 @@ final class NotifyTest extends TestCase
 
         [, $blocks] = telegram_current_message(['favorites' => ['station-a'], 'summary_fuel' => 'e5'], $now);
 
-        self::assertStringEndsWith('<b>1,750 €</b> · 7-Tage-Tief', $blocks[0]);
+        self::assertStringContainsString("<b>1,750 €</b> · 7-Tage-Tief\n", $blocks[0]);
+    }
+
+    public function testCurrentMessageShowsYesterdayAndSameTimeAverage(): void
+    {
+        $now = time();
+        foreach ([3 => 1.80, 2 => 1.76, 1 => 1.78] as $day => $price) {
+            history_append('station-a', ['e5' => $price], (int) strtotime("-{$day} day", $now) - 600);
+        }
+        $this->writeData('live-prices.json', ['station-a' => ['t' => $now, 'price' => ['status' => 'open', 'e5' => 1.75, 'e10' => null, 'diesel' => null]]]);
+
+        [$header, $blocks] = telegram_current_message(['favorites' => ['station-a'], 'summary_fuel' => 'e5'], $now);
+
+        self::assertStringEndsWith("\n<i>Darunter: gestern und Ø der letzten Tage, jeweils zur selben Uhrzeit.</i>", $header);
+        // Erst seit drei Tagen aufgezeichnet: Ø über drei Tage = (1,80 + 1,76 + 1,78) / 3.
+        self::assertSame("<b>Tankstelle station-</b>\n<b>1,750 €</b> · 7-Tage-Tief\n<i>gestern 1,780 · Ø 3 Tage 1,780</i>", $blocks[0]);
     }
 
     public function testCurrentMessageFallsBackToRecordedPricesWhenTankerkoenigIsDown(): void

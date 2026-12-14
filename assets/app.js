@@ -456,12 +456,36 @@ function priceAt(entries, fuel, time) {
     return price;
 }
 
+function entriesSince(entries, since) {
+    const start = entries.findIndex((entry) => entry.t >= since);
+    if (start === -1) return entries.slice(-1);
+    return entries.slice(Math.max(start - 1, 0));
+}
+
+/* Vergleich zur selben Uhrzeit: Preis vor einem Tag und Ø der letzten 7 Tage (wie history_same_time). */
+function sameTimeReference(entries, fuel, time, days = 7) {
+    const prices = [];
+    let yesterday = null;
+    for (let day = 1; day <= days; day++) {
+        const date = new Date(time * 1000);
+        date.setDate(date.getDate() - day);
+        const price = priceAt(entries, fuel, date.getTime() / 1000);
+        if (price === null) continue;
+        if (day === 1) yesterday = price;
+        prices.push(price);
+    }
+    const avg = prices.length >= 2 ? prices.reduce((sum, price) => sum + price, 0) / prices.length : null;
+    return { yesterday, avg, days: prices.length };
+}
+
 function niceStep(range) {
     return [0.01, 0.02, 0.05, 0.1, 0.2, 0.5].find((step) => range / step <= 5) || 1;
 }
 
 function renderHistoryChart(container, history) {
-    const { since, now, entries, stats, watched } = history;
+    const { since, now, stats, watched } = history;
+    const referenceEntries = history.entries;
+    const entries = entriesSince(referenceEntries, since);
     const fuels = chartFuels.filter((fuel) => entries.some((entry) => entry[fuel.key] !== null));
     if (!entries.length || !fuels.length) {
         container.innerHTML = `<p class="muted">${watched
@@ -530,7 +554,9 @@ function renderHistoryChart(container, history) {
     const summary = fuels.map((fuel) => stats[fuel.key] ? `${fuel.label} zwischen ${priceText(stats[fuel.key].min)} und ${priceText(stats[fuel.key].max)}` : '').filter(Boolean).join(', ');
     container.innerHTML = `<div class="chart-legend">${fuels.map((fuel) => `<span><i class="legend-swatch ${fuel.className}"></i>${fuel.label}</span>`).join('')}</div>`
         + `<div class="chart-frame"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Preisverlauf der letzten 7 Tage: ${escapeHtml(summary)}">${grid}${lines}${labels}`
-        + `<g class="chart-hover" hidden><line class="chart-crosshair" y1="${margin.top}" y2="${height - margin.bottom}"/>${fuels.map((fuel) => `<circle class="chart-dot ${fuel.className}" r="4"/>`).join('')}</g>`
+        + `<g class="chart-hover" hidden><line class="chart-crosshair" y1="${margin.top}" y2="${height - margin.bottom}"/>`
+        + fuels.map((fuel) => `<line class="chart-ref-avg ${fuel.className}"/><circle class="chart-ref-dot ${fuel.className}" r="3.5"/>`).join('')
+        + `${fuels.map((fuel) => `<circle class="chart-dot ${fuel.className}" r="4"/>`).join('')}</g>`
         + `<rect class="chart-hit" x="${margin.left}" y="${margin.top}" width="${plotWidth}" height="${plotHeight}"/></svg><div class="chart-tooltip" hidden></div></div>`
         + `<details class="chart-table"><summary>Werte als Tabelle</summary><table><thead><tr><th>Kraftstoff</th><th>Aktuell</th><th>Tief</th><th>Ø</th><th>Hoch</th></tr></thead><tbody>${fuels.map((fuel) => {
             const fuelStats = stats[fuel.key];
@@ -542,6 +568,13 @@ function renderHistoryChart(container, history) {
     const hover = svg.querySelector('.chart-hover');
     const crosshair = svg.querySelector('.chart-crosshair');
     const dots = [...svg.querySelectorAll('.chart-dot')];
+    const refDots = [...svg.querySelectorAll('.chart-ref-dot')];
+    const refAvgs = [...svg.querySelectorAll('.chart-ref-avg')];
+    // Blasse Marker auf dem Fadenkreuz: Punkt = gestern, Strich = Ø 7 Tage, jeweils zur selben Uhrzeit.
+    const placeMarker = (element, price, attributes) => {
+        element.style.display = price === null ? 'none' : '';
+        if (price !== null) Object.entries(attributes(y(price))).forEach(([name, value]) => element.setAttribute(name, value));
+    };
     const tooltip = container.querySelector('.chart-tooltip');
     const hit = svg.querySelector('.chart-hit');
     const hide = () => { hover.toggleAttribute('hidden', true); tooltip.hidden = true; };
@@ -561,7 +594,15 @@ function renderHistoryChart(container, history) {
                 dots[index].setAttribute('cx', hoverX);
                 dots[index].setAttribute('cy', y(price));
             }
-            return `<div><i class="legend-swatch ${fuel.className}"></i>${fuel.label}<strong>${price === null ? '–' : formatEuro(price)}</strong></div>`;
+            const reference = sameTimeReference(referenceEntries, fuel.key, time);
+            placeMarker(refDots[index], reference.yesterday, (refY) => ({ cx: hoverX, cy: refY }));
+            placeMarker(refAvgs[index], reference.avg, (refY) => ({ x1: hoverX - 7, x2: hoverX + 7, y1: refY, y2: refY }));
+            const refParts = [
+                reference.yesterday === null ? '' : `<span><i class="ref-swatch-dot"></i>gestern ${priceHtml(reference.yesterday)}</span>`,
+                reference.avg === null ? '' : `<span><i class="ref-swatch-avg"></i>Ø ${reference.days} T. ${priceHtml(reference.avg)}</span>`,
+            ].filter(Boolean).join('');
+            return `<div><i class="legend-swatch ${fuel.className}"></i>${fuel.label}<strong>${price === null ? '–' : formatEuro(price)}</strong></div>`
+                + (refParts ? `<div class="chart-tooltip-ref ${fuel.className}">${refParts}</div>` : '');
         }).join('');
         hover.toggleAttribute('hidden', false);
         tooltip.innerHTML = `<p>${formatDateTime(time)}</p>${rows}`;

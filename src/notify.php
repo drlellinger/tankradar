@@ -412,6 +412,7 @@ function telegram_current_message(array $user, int $now): array
 
     $fuels = user_fuels($user);
     $rows = [];
+    $hasReference = false;
     foreach ($favorites as $favorite) {
         $current = $favorite['current'];
         $closed = false;
@@ -436,7 +437,13 @@ function telegram_current_message(array $user, int $now): array
             }
             $stats = history_stats($favorite['entries'], $fuel, $now - ALERT_WINDOW_SECONDS, $now);
             $isLow = $stats !== null && $stats['covered'] >= ALERT_MIN_COVERAGE_SECONDS && $price <= $stats['min'] + 0.0005;
-            $lines[] = (count($fuels) > 1 ? FUEL_LABELS[$fuel] . ': ' : '') . '<b>' . format_price($price) . '</b>' . ($isLow ? ' · 7-Tage-Tief' : '');
+            $line = (count($fuels) > 1 ? FUEL_LABELS[$fuel] . ': ' : '') . '<b>' . format_price($price) . '</b>' . ($isLow ? ' · 7-Tage-Tief' : '');
+            $reference = telegram_same_time_line($favorite['entries'], $fuel, $now);
+            if ($reference !== null) {
+                $line .= "\n<i>" . $reference . '</i>';
+                $hasReference = true;
+            }
+            $lines[] = $line;
         }
         $rows[] = [
             'sort' => $closed ? PHP_FLOAT_MAX : ($current[$fuels[0]] ?? PHP_FLOAT_MAX),
@@ -459,8 +466,30 @@ function telegram_current_message(array $user, int $now): array
         $header .= "\n<i>Live-Abruf gerade nicht möglich – zuletzt aufgezeichneter Stand"
             . ($recorded > 0 ? ' von ' . $time($recorded) : '') . '.</i>';
     }
+    if ($hasReference) {
+        $header .= "\n<i>Darunter: gestern und Ø der letzten Tage, jeweils zur selben Uhrzeit.</i>";
+    }
 
     return [$header, array_column($rows, 'text')];
+}
+
+/**
+ * Vergleichszeile für /current, z. B. „gestern 1,819 · Ø 7 Tage 1,805“; null ohne Daten.
+ * Der Durchschnitt erscheint erst ab zwei Tagen, sonst wäre er nur der Vortageswert.
+ */
+function telegram_same_time_line(array $entries, string $fuel, int $now): ?string
+{
+    $reference = history_same_time($entries, $fuel, $now);
+    $number = static fn (float $price): string => number_format($price, 3, ',', '.');
+    $parts = [];
+    if ($reference['yesterday'] !== null) {
+        $parts[] = 'gestern ' . $number($reference['yesterday']);
+    }
+    if ($reference['avg'] !== null && $reference['days'] >= 2) {
+        $parts[] = 'Ø ' . $reference['days'] . ' Tage ' . $number($reference['avg']);
+    }
+
+    return $parts === [] ? null : implode(' · ', $parts);
 }
 
 /**

@@ -34,7 +34,7 @@ $retentionDays = (int) config_value('history_retention_days', 30);
     <details class="help-section">
         <summary>Favoriten und Preisverlauf</summary>
         <p>Mit dem Stern <b>☆</b> markierst du eine Tankstelle als Favorit. Favoriten stehen oben in der Liste und werden im Hintergrund beobachtet: Tankradar zeichnet ab dann jede Preisänderung auf.</p>
-        <p>In den Details einer Tankstelle siehst du den <b>Preisverlauf der letzten 7 Tage</b>. Fahre mit der Maus oder dem Finger über das Diagramm, um die Preise zu einem Zeitpunkt zu sehen. Unter <b>Werte als Tabelle</b> stehen Tief, Durchschnitt und Hoch.</p>
+        <p>In den Details einer Tankstelle siehst du den <b>Preisverlauf der letzten 7 Tage</b>. Fahre mit der Maus oder dem Finger über das Diagramm, um die Preise zu einem Zeitpunkt zu sehen. Blass daneben erscheinen zum Vergleich der Preis vom Vortag (Punkt) und der Durchschnitt der 7 Tage davor (Strich), jeweils zur selben Uhrzeit. Unter <b>Werte als Tabelle</b> stehen Tief, Durchschnitt und Hoch.</p>
         <p>Ein Verlauf entsteht nur für beobachtete Tankstellen, also Favoriten und Tankstellen mit Preisalarm, und erst ab dem Zeitpunkt, ab dem sie beobachtet werden. Aufgezeichnet wird höchstens <?= $retentionDays ?> Tage zurück.</p>
     </details>
 

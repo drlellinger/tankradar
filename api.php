@@ -273,7 +273,9 @@ try {
             }
             $watched = in_array($stationId, $user['favorites'] ?? [], true)
                 || array_filter(alerts_for_user($userId), static fn (array $alert): bool => $alert['station_id'] === $stationId) !== [];
-            respond(['ok' => true, 'since' => $since, 'now' => $now, 'entries' => history_since($entries, $since), 'stats' => $stats, 'watched' => $watched]);
+            // Einträge ab 7 Tage vor dem Diagrammbeginn, damit der Tooltip auch am linken Rand
+            // „gestern“ und den Schnitt der letzten 7 Tage zur selben Uhrzeit kennt.
+            respond(['ok' => true, 'since' => $since, 'now' => $now, 'entries' => history_since($entries, $since - 7 * 86400), 'stats' => $stats, 'watched' => $watched]);
 
         case 'alerts':
             respond(['ok' => true, 'alerts' => array_map('alert_view', alerts_for_user($userId))]);

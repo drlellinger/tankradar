@@ -100,6 +100,44 @@ function history_prune(string $stationId, int $keepSince): void
     file_put_contents(history_path($stationId), implode('', $lines), LOCK_EX);
 }
 
+/** Preis eines Kraftstoffs, der zum Zeitpunkt $time galt; null, wenn davor nichts aufgezeichnet ist. */
+function history_price_at(array $entries, string $fuel, int $time): ?float
+{
+    $price = null;
+    foreach ($entries as $entry) {
+        if ($entry['t'] > $time) {
+            break;
+        }
+        $price = $entry[$fuel] ?? null;
+    }
+
+    return $price;
+}
+
+/**
+ * Vergleichswerte zur selben Uhrzeit: der Preis vor einem Tag und der Mittelwert der Preise
+ * an den letzten $days Tagen, jeweils zur selben Ortszeit (Sommerzeitwechsel berücksichtigt).
+ * days = Anzahl der Tage, für die ein Preis bekannt war.
+ *
+ * @return array{yesterday: ?float, avg: ?float, days: int}
+ */
+function history_same_time(array $entries, string $fuel, int $time, int $days = 7): array
+{
+    $prices = [];
+    for ($day = 1; $day <= $days; $day++) {
+        $price = history_price_at($entries, $fuel, (int) strtotime("-{$day} day", $time));
+        if ($price !== null) {
+            $prices[$day] = $price;
+        }
+    }
+
+    return [
+        'yesterday' => $prices[1] ?? null,
+        'avg' => $prices === [] ? null : round(array_sum($prices) / count($prices), 4),
+        'days' => count($prices),
+    ];
+}
+
 /**
  * Kennzahlen eines Kraftstoffs im Zeitraum [$since, $until]: Tiefst-/Höchstpreis und
  * zeitgewichteter Durchschnitt. covered = Sekunden, für die ein Preis bekannt war.
