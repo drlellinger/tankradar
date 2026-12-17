@@ -39,7 +39,7 @@ Mit dem Telegram-Bot brauchst du die Web-App im Alltag kaum noch. Du hast Tankra
 | Was du tust                  | Was Tankradar antwortet                                                                                                                                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 📍 **Standort teilen** | Die 5 günstigsten **geöffneten** Tankstellen in deiner Nähe, mit Preis, Entfernung und Routenlink. Der Suchradius wächst automatisch von 5 über 10 bis 25 km, falls in der Nähe zu wenig zu finden ist. |
-| `/current`                 | Live-Preise deiner Favoriten, die günstigste zuerst, mit 7-Tage-Tief sowie gestern und Ø 7 Tage zur selben Uhrzeit                                                                                                 |
+| `/current`                 | Live-Preise deiner Favoriten, die günstigste zuerst, mit 7-Tage-Tief sowie gestern und Ø 7 Tage zur selben Uhrzeit                                                                                                |
 | `/stats`                   | 7-Tage-Statistik je Favorit: Durchschnitt, Tiefst- und Höchstpreis, aktueller Preis im Vergleich zum Schnitt                                                                                                       |
 | *(automatisch)*            | **Preisalarme**, sobald eine deiner Regeln greift, und auf Wunsch eine **tägliche Zusammenfassung** zur Wunschzeit                                                                                     |
 | Menü-Button                 | Öffnet Tankradar als **Mini-App** direkt in Telegram, ohne dass du dich anmelden musst                                                                                                                       |
@@ -99,3 +99,7 @@ Fertig: Tankradar läuft auf `http://127.0.0.1:8080`. Web-App, Hintergrund-Worke
 
 - Spritpreise: [Tankerkönig](https://creativecommons.tankerkoenig.de/) auf Basis der Daten der Markttransparenzstelle für Kraftstoffe (MTS-K), lizenziert unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Karten und Zusatzinformationen: © [OpenStreetMap](https://www.openstreetmap.org/copyright)-Mitwirkende
+
+## Transparenzhinweise
+
+Diese Software wurde mithilfe künstlicher Intelligenz entwickelt.
